@@ -1,0 +1,352 @@
+﻿#include "GameComponents.h"
+#include "../CCL.h"
+#include "../DRAW/DrawComponents.h"
+#include "../UTIL/Utilities.h"
+
+namespace GAME
+{
+	using namespace GW::MATH;
+
+	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
+	{
+		//Get closest point on wall to enemy
+		GVECTORF normal;
+		GCollision::ClosestPointToOBBF(obstacleBox, enemyPos, normal);
+
+		//Get vector from wall to enemy
+		GVector::SubtractVectorF(enemyPos, normal, normal);
+		normal.y, normal.w = 0;
+		GVector::NormalizeF(normal, normal);
+
+		//Get dot product of the enemy velocity and the normal vector
+		float dotProd;
+		GVector::DotF(enemyVel, normal, dotProd);
+
+		//Scale vector and subtract from current velocity.
+		dotProd *= 2.0f;
+		GVector::ScaleF(normal, dotProd, normal);
+		GVector::SubtractVectorF(enemyVel, normal, enemyVel);
+
+	}
+
+    void Update_GameManager(entt::registry& registry, entt::entity entity) 
+	{
+		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		//Check game state
+		auto checkPlayerView = registry.view<Player>();
+		
+
+		for (auto player : checkPlayerView)
+		{
+			Health playerHealth = registry.get<Health>(player);
+			if (playerHealth.hp <= 0)
+			{
+				std::cout << "You Lose. Game over, dork";
+				registry.emplace_or_replace<GameOver>(entity);
+			}
+		}
+
+		auto checkEnemyView = registry.view<Enemy>();
+		if (checkEnemyView.size() == 0)
+		{
+			std::cout << "Game Over. You win this time.";
+			registry.emplace_or_replace<GameOver>(entity);
+		}
+
+		////Handle enemy shattering
+		auto shatterView = registry.view<Enemy, Health>();
+
+		for (auto ent : shatterView)
+		{
+			Health entHealth = registry.get<Health>(ent);
+
+			if (entHealth.hp <= 0)
+			{
+				if (auto entShat = registry.try_get<Shatters>(ent))
+				{
+					Transform parentTrans = registry.get<Transform>(ent);
+					GMatrix::ScaleLocalF(parentTrans.objectTransform, GVECTORF{ 0.7,0.7,0.7,1 }, parentTrans.objectTransform);
+					entShat->initialShatterCount--;
+
+					for (int i = 0; i < entShat->shatterAmount; i++)
+					{
+						auto newEnemy = registry.create();
+						registry.emplace<GAME::Enemy>(newEnemy);
+						GAME::InitializeGameEntity(registry, newEnemy, "Enemy1", parentTrans);
+						InitializeEnemy(registry, newEnemy);
+
+						if (entShat->initialShatterCount > 0)
+						{
+							registry.emplace<Shatters>(newEnemy, *entShat);
+						}
+					}
+				}
+				registry.emplace_or_replace<ToDestroy>(ent);
+			}
+		}
+
+		//Update moving non-player entitites
+		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
+
+		for (auto velocityEntity : velocityEntityView)
+		{
+			Transform& trans = velocityEntityView.get<GAME::Transform>(velocityEntity);
+			Velocity& vel = velocityEntityView.get<GAME::Velocity>(velocityEntity);
+
+			trans.objectTransform.row4.x += vel.velocity.x * deltaTime;
+			trans.objectTransform.row4.z += vel.velocity.z * deltaTime;
+		}
+
+		//Update player entity
+		auto playerView = registry.view<GAME::Player>();
+		for (auto playerEntity : playerView)
+		{
+			registry.patch<GAME::Player>(playerEntity);
+		}
+
+		//Update transform entities
+		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
+
+		for (auto viewEntity : transformMeshView)
+		{
+			Transform trans = transformMeshView.get<GAME::Transform>(viewEntity);
+			DRAW::MeshCollection collection = transformMeshView.get<DRAW::MeshCollection>(viewEntity);
+
+			for (auto meshEntity : collection.entityList)
+			{
+				DRAW::GPUInstance& gpuInstance = registry.get<DRAW::GPUInstance>(meshEntity);
+				gpuInstance.transform = trans.objectTransform;
+			}
+		}
+
+		//Update collisions
+		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
+
+		for (auto a = collisionView.begin(); a != collisionView.end(); a++)
+		{
+			using namespace GW::MATH;
+
+			auto colliderA = registry.get<DRAW::MeshCollection>(*a).collider;
+			auto& transA = registry.get<Transform>(*a).objectTransform;
+
+			GVECTORF scaleVecA;
+			GMatrix::GetScaleF(transA, scaleVecA);
+			colliderA.extent.x *= scaleVecA.x;
+			colliderA.extent.y *= scaleVecA.y;
+			colliderA.extent.z *= scaleVecA.z;
+
+			GMatrix::VectorXMatrixF(transA, colliderA.center, colliderA.center);
+
+			GQUATERNIONF qA;
+			GQuaternion::SetByMatrixF(transA, qA);
+			GQuaternion::MultiplyQuaternionF(colliderA.rotation, qA, colliderA.rotation);
+
+			auto b = a;
+			for (b++; b != collisionView.end(); b++)
+			{
+				auto colliderB = registry.get<DRAW::MeshCollection>(*b).collider;
+				auto& transB = registry.get<Transform>(*b).objectTransform;
+
+				GVECTORF scaleVecB;
+				GMatrix::GetScaleF(transB, scaleVecB);
+				colliderB.extent.x *= scaleVecB.x;
+				colliderB.extent.y *= scaleVecB.y;
+				colliderB.extent.z *= scaleVecB.z;
+
+				GMatrix::VectorXMatrixF(transB, colliderB.center, colliderB.center);
+
+				GQUATERNIONF qB;
+				GQuaternion::SetByMatrixF(transB, qB);
+				GQuaternion::MultiplyQuaternionF(colliderB.rotation, qB, colliderB.rotation);
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colliderA, colliderB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION)
+				{
+					//collision has occurred
+					
+					//Bullet vs Wall
+					if (registry.all_of<Bullet>(*a) && registry.all_of<Obstacle>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*a);
+					}
+					if (registry.all_of<Obstacle>(*a) && registry.all_of<Bullet>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*b);
+					}
+
+					//Enemy vs wall
+					if (registry.all_of<Enemy>(*a) && registry.all_of<Obstacle>(*b))
+					{
+						Velocity& currVel = registry.get<Velocity>(*a);
+						BounceEnemy(transA.row4, currVel.velocity, colliderB);
+
+					}
+					if (registry.all_of<Obstacle>(*a) && registry.all_of<Enemy>(*b))
+					{
+						Velocity& currVel = registry.get<Velocity>(*b);
+						BounceEnemy(transB.row4, currVel.velocity, colliderA);
+					}
+
+					//Enemy vs Bullet
+					if (registry.all_of<Enemy>(*a) && registry.all_of<Bullet>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*b);
+						Health& enemyHealth = registry.get<Health>(*a);
+						enemyHealth.hp--;
+
+					}
+					if (registry.all_of<Bullet>(*a) && registry.all_of<Enemy>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*a);
+						Health& enemyHealth = registry.get<Health>(*b);
+						enemyHealth.hp--;
+					}
+
+					//Enemy vs Player
+					if (registry.all_of<Player>(*a) && registry.all_of<Enemy>(*b))
+					{
+						if(!registry.try_get<Invul>(*a))
+						{
+							Health& playerHealth = registry.get<Health>(*a);
+							playerHealth.hp--;
+
+							GAME::Invul playerInvul;
+							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+							registry.emplace<GAME::Invul>((*a), playerInvul);
+							
+						}
+					}
+					if (registry.all_of<Enemy>(*a) && registry.all_of<Player>(*b))
+					{
+						if (!registry.try_get<Invul>(*b))
+						{
+							Health& playerHealth = registry.get<Health>(*b);
+							playerHealth.hp--;
+
+							GAME::Invul playerInvul;
+							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+							registry.emplace<GAME::Invul>((*b), playerInvul);
+						}
+					}
+				}
+			}
+		}
+
+		//Destroy objects with ToDestroy tag
+		auto destroyView = registry.view<ToDestroy>();
+		for (auto ent : destroyView)
+		{
+			registry.destroy(ent);
+		}
+    }
+
+	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
+
+		std::string entityModel = (*config).at(entityName).at("model").as<std::string>();
+		DRAW::MeshCollection entityCollection = manager.modelData[entityModel];
+
+		DRAW::MeshCollection newCollection;
+		newCollection.collider = entityCollection.collider;
+
+		for (int i = 0; i < entityCollection.entityList.size(); i++)
+		{
+			entt::entity entityMesh = registry.create();
+
+			DRAW::GPUInstance entityGPUInst = registry.get<DRAW::GPUInstance>(entityCollection.entityList[i]);
+			DRAW::GeometryData entityGeoData = registry.get<DRAW::GeometryData>(entityCollection.entityList[i]);
+
+
+			registry.emplace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
+			registry.emplace<DRAW::GeometryData>(entityMesh, entityGeoData);
+
+			if (i == 0)
+			{
+				GAME::Transform entityTransform;
+				entityTransform.objectTransform = entityGPUInst.transform;
+				registry.emplace<GAME::Transform>(entity, entityTransform);
+			}
+
+			newCollection.entityList.push_back(entityMesh);
+		}
+
+		registry.emplace<DRAW::MeshCollection>(entity, newCollection);
+		registry.emplace<GAME::Collidable>(entity);
+	}
+
+	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, GAME::Transform playerPos)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
+
+		std::string entityModel = (*config).at(entityName).at("model").as<std::string>();
+		DRAW::MeshCollection entityCollection = manager.modelData[entityModel];
+
+		DRAW::MeshCollection newCollection;
+		newCollection.collider = entityCollection.collider;
+
+		for (int i = 0; i < entityCollection.entityList.size(); i++)
+		{
+			entt::entity entityMesh = registry.create();
+
+			DRAW::GPUInstance entityGPUInst = registry.get<DRAW::GPUInstance>(entityCollection.entityList[i]);
+			DRAW::GeometryData entityGeoData = registry.get<DRAW::GeometryData>(entityCollection.entityList[i]);
+
+
+			registry.emplace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
+			registry.emplace<DRAW::GeometryData>(entityMesh, entityGeoData);
+
+			if (i == 0)
+			{
+				GAME::Transform entityTransform;
+				entityTransform.objectTransform = playerPos.objectTransform;
+				registry.emplace<GAME::Transform>(entity, entityTransform);
+			}
+
+			newCollection.entityList.push_back(entityMesh);
+		}
+
+		registry.emplace<DRAW::MeshCollection>(entity, newCollection);
+		registry.emplace<GAME::Collidable>(entity);
+	}
+
+	void InitializeEnemy(entt::registry& registry, entt::entity& enemy)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		//Velocity
+		GAME::Velocity enemyVelocity;
+		float enemySpeed = (*config).at("Enemy1").at("speed").as<float>();
+		GW::MATH::GVECTORF direction = UTIL::GetRandomVelocityVector();
+		enemyVelocity = { direction.x * enemySpeed, direction.y * enemySpeed, direction.z * enemySpeed, 1 };
+		registry.emplace<GAME::Velocity>(enemy, enemyVelocity);
+
+		//Health
+		GAME::Health enemyHealth;
+		enemyHealth.hp = (*config).at("Enemy1").at("hitpoints").as<int>();
+		registry.emplace<GAME::Health>(enemy, enemyHealth);
+	}
+
+
+	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		GAME::Velocity newVelocity;
+		float speed = (*config).at(entityName).at("speed").as<float>();
+		newVelocity.velocity = { 1 * speed, 0, 1 * speed };
+
+		registry.emplace<GAME::Velocity>(entity, newVelocity);
+	}
+
+	CONNECT_COMPONENT_LOGIC() {
+
+		registry.on_update<GAME::GameManager>().connect<Update_GameManager>();
+	}
+}

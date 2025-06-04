@@ -1,0 +1,216 @@
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Begin Reading Game Level Text File.
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Bullet.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Cactus.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Ground.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Turtle.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Game Level File Reading Complete.
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Begin Importing .H2B File Data.
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	H2B Imported: Bullet.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	H2B Imported: Cactus.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	H2B Imported: Ground.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	H2B Imported: Turtle.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[INFO]	H2B Imported: Wall.h2b
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Sat Mar  8 11:13:11 2025] ThreadID[55092]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Begin Reading Game Level Text File.
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Bullet.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Cactus.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Ground.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Turtle.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Wall.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Game Level File Reading Complete.
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Begin Importing .H2B File Data.
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	H2B Imported: Bullet.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	H2B Imported: Cactus.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	H2B Imported: Ground.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	H2B Imported: Turtle.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[INFO]	H2B Imported: Wall.h2b
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Sat Mar  8 11:15:49 2025] ThreadID[32796]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Begin Reading Game Level Text File.
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Bullet.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Cactus.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Ground.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Turtle.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Wall.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Wall.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Wall.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Wall.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Game Level File Reading Complete.
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Begin Importing .H2B File Data.
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	H2B Imported: Bullet.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	H2B Imported: Cactus.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	H2B Imported: Ground.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	H2B Imported: Turtle.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[INFO]	H2B Imported: Wall.h2b
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Sun Mar 16 12:58:26 2025] ThreadID[28824]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Begin Reading Game Level Text File.
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Bullet.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Cactus.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Ground.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Turtle.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Wall.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Wall.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Wall.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Wall.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Game Level File Reading Complete.
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Begin Importing .H2B File Data.
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	H2B Imported: Bullet.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	H2B Imported: Cactus.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	H2B Imported: Ground.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	H2B Imported: Turtle.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[INFO]	H2B Imported: Wall.h2b
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Fri Mar 21 14:41:11 2025] ThreadID[26776]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Begin Reading Game Level Text File.
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Bullet.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Cactus.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Ground.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Turtle.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Game Level File Reading Complete.
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Begin Importing .H2B File Data.
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	H2B Imported: Bullet.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	H2B Imported: Cactus.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	H2B Imported: Ground.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	H2B Imported: Turtle.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[INFO]	H2B Imported: Wall.h2b
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Fri Mar 28 12:52:32 2025] ThreadID[10144]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Begin Reading Game Level Text File.
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Bullet.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Cactus.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Ground.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Turtle.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Game Level File Reading Complete.
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Begin Importing .H2B File Data.
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	H2B Imported: Bullet.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	H2B Imported: Cactus.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	H2B Imported: Ground.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	H2B Imported: Turtle.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[INFO]	H2B Imported: Wall.h2b
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Fri Mar 28 13:29:20 2025] ThreadID[22108]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Begin Reading Game Level Text File.
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Bullet.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Cactus.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Ground.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Turtle.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Wall.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Game Level File Reading Complete.
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Begin Importing .H2B File Data.
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	H2B Imported: Bullet.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	H2B Imported: Cactus.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	H2B Imported: Ground.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	H2B Imported: Turtle.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[INFO]	H2B Imported: Wall.h2b
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Fri Mar 28 13:30:22 2025] ThreadID[1768]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[EVENT]	LOADING GAME LEVEL [DATA ORIENTED]
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Begin Reading Game Level Text File.
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Bullet.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.554330 Right 0.589906 Bottom 1.103265 Top 2.103265 Near -0.580944 Far 0.580943
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Cactus.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -4.622127 Right 4.622127 Bottom 0.000033 Top 10.657980 Near -1.911183 Far 1.915005
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Ground.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -25.000000 Right 25.000000 Bottom 0.000000 Top 0.000000 Near -25.000000 Far 25.000000
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Turtle.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.967202 Right 0.989394 Bottom -0.048975 Top 1.761221 Near -1.741199 Far 2.351105
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Wall.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Wall.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Wall.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Wall.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	Boundary: Left -0.250000 Right 0.250000 Bottom -1.250000 Top 1.250000 Near -25.000000 Far 25.000000
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Game Level File Reading Complete.
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Begin Importing .H2B File Data.
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	H2B Imported: Bullet.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	H2B Imported: Cactus.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	H2B Imported: Ground.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	H2B Imported: Turtle.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[INFO]	H2B Imported: Wall.h2b
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[MESSAGE]	Importing of .H2B File Data Complete.
+[Tue Jun  3 09:16:41 2025] ThreadID[32792]	[EVENT]	GAME LEVEL WAS LOADED TO CPU [DATA ORIENTED]
