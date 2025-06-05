@@ -1,4 +1,3 @@
 # Contents of build folder should always be ignored in CMake
-*/build
 *.cso
 saved.ini

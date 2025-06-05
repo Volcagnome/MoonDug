@@ -1,4 +1,5 @@
 #include "GameComponents.h"
+#include <numbers>
 #include "../CCL.h"
 #include "../../entt-3.13.1/single_include/entt/entt.hpp"
 #include "../UTIL/Utilities.h" 
@@ -29,9 +30,11 @@ namespace GAME
 		input.immediateInput.GetState(G_KEY_D, D_KeyState);
 		input.immediateInput.GetState(G_KEY_A, A_KeyState);
 
-		//Caluclate movement based on input
+		//Calculate movement based on input
 		deltaZ = W_KeyState - S_KeyState;
 		deltaX = D_KeyState - A_KeyState;
+
+		
 
 		//Get movement vector magnitude
 		float magnitude = sqrt(deltaX * deltaX + deltaZ * deltaZ);
@@ -44,6 +47,34 @@ namespace GAME
 
 			transform.objectTransform.row4.x += deltaX * speed * deltaTime;
 			transform.objectTransform.row4.z += deltaZ * speed * deltaTime;
+
+
+			// Changes player model orientation based on input
+			float angle = 0.0f;
+
+			if (fabs(deltaZ) > fabs(deltaX))
+			{
+				if (deltaZ > 0)
+					angle = 0.0f;             // forward
+				else
+					angle = 180.0f;           // backward
+			}
+			else
+			{
+				if (deltaX > 0)
+					angle = 90.0f;            // right
+				else
+				{
+					angle = 270.0f;           // left
+
+				}
+			}
+			
+			float radians = angle * (3.14159 / 180.0f);
+
+			transform.objectTransform.row1 = { cos(radians), 0, -sin(radians), 0 };
+			transform.objectTransform.row2 = { 0, 1, 0, 0 };
+			transform.objectTransform.row3 = { sin(radians), 0, cos(radians), 0 };
 		}
 		
 
