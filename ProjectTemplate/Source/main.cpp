@@ -148,6 +148,18 @@ void GameplayBehavior(entt::registry& registry)
 	enemyShatter.shatterScale = (*config).at("Enemy1").at("shatterScale").as<float>();
 	registry.emplace<GAME::Shatters>(enemy, enemyShatter);
 
+	//Initialize Enemy2
+	auto enemy2 = registry.create();
+	GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
+	registry.emplace<GAME::Enemy>(enemy2);
+
+	GAME::InitializeEnemy(registry, enemy2);
+	GAME::Shatters enemyShatter2;
+	enemyShatter2.initialShatterCount = (*config).at("Enemy2").at("initialShatterCount").as<int>();
+	enemyShatter2.shatterAmount = (*config).at("Enemy2").at("shatterAmount").as<int>();
+	enemyShatter2.shatterScale = (*config).at("Enemy2").at("shatterScale").as<float>();
+	registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
+
 	//Initialize Game Manager
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);
