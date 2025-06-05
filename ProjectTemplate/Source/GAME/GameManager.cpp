@@ -332,16 +332,7 @@ namespace GAME
 		enemyHealth.hp = (*config).at("Enemy1").at("hitpoints").as<int>();
 		registry.emplace<GAME::Health>(enemy, enemyHealth);
 
-		//Velocity
-		GAME::Velocity enemyVelocity2;
-		float enemySpeed2 = (*config).at("Enemy2").at("speed").as<float>();
-		enemyVelocity2 = { direction.x * enemySpeed2, direction.y * enemySpeed2, direction.z * enemySpeed2, 1 };
-		registry.emplace<GAME::Velocity>(enemy, enemyVelocity2);
-
-		//Health
-		GAME::Health enemyHealth2;
-		enemyHealth2.hp = (*config).at("Enemy2").at("hitpoints").as<int>();
-		registry.emplace<GAME::Health>(enemy, enemyHealth2);
+		
 	}
 
 
