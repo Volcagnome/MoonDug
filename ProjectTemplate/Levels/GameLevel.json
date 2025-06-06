@@ -695,7 +695,7 @@
           -2.255
         ]
       ],
-      "gametype": "Tile",
+      "gametype": "Collectible",
       "is_mesh": true,
       "matrix": [
         1.0,
@@ -716,7 +716,7 @@
         1.0
       ],
       "name": "Cheese2",
-      "staticCollidable": true
+      "staticCollidable": false
     }
   ]
 }
