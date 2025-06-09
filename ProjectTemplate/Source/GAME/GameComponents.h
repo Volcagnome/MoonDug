@@ -14,7 +14,7 @@ namespace GAME
 	struct ToDestroy {};
 	struct GameOver {};
 	struct GameManager {};
-	
+	struct FollowPlayer{};
 
 	///*** Components ***///
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};

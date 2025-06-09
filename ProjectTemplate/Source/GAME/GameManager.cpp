@@ -2,6 +2,7 @@
 #include "../CCL.h"
 #include "../DRAW/DrawComponents.h"
 #include "../UTIL/Utilities.h"
+#include <cmath>
 
 namespace GAME
 {
@@ -29,6 +30,45 @@ namespace GAME
 
 	}
 
+	void UpdateEnemyAI(entt::registry& registry)
+	{
+		auto playerView = registry.view<GAME::Player, GAME::Transform>();
+		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
+
+		if (playerView.begin() == playerView.end())
+			return; // No player found
+
+		auto playerEntity = *playerView.begin();
+		const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
+
+		for (auto enemy : enemyView)
+		{
+			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
+			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
+
+			// Calculate direction to player
+			GW::MATH::GVECTORF toPlayer;
+			GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
+			toPlayer.y = 0.0f; toPlayer.w = 0.0f;
+
+			// Normalize direction
+			GW::MATH::GVECTORF normalized;
+			GW::MATH::GVector::NormalizeF(toPlayer, normalized);
+
+			// Apply velocity to chase player
+			enemyVelocity.velocity = {
+				normalized.x * enemySpeed,
+				0.0f,
+				normalized.z * enemySpeed,
+				0.0f
+			};
+
+		}
+	}
+
     void Update_GameManager(entt::registry& registry, entt::entity entity) 
 	{
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
@@ -36,7 +76,7 @@ namespace GAME
 
 		//Check game state
 		auto checkPlayerView = registry.view<Player>();
-		
+
 
 		for (auto player : checkPlayerView)
 		{
@@ -86,6 +126,9 @@ namespace GAME
 				registry.emplace_or_replace<ToDestroy>(ent);
 			}
 		}
+
+		UpdateEnemyAI(registry);  // This ensures enemies chase the player
+
 
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
