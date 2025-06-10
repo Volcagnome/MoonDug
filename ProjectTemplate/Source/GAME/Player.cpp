@@ -1,4 +1,5 @@
 #include "GameComponents.h"
+#include "../DRAW/DrawComponents.h"
 #include <numbers>
 #include "../CCL.h"
 #include "../../entt-3.13.1/single_include/entt/entt.hpp"
@@ -7,6 +8,75 @@
 
 namespace GAME
 {
+		//Checks if movement from input would cause collision with obstacle.
+		bool WillPlayerCollide(entt::registry& registry, entt::entity playerEntity, const GW::MATH::GVECTORF& predictedPos)
+		{
+			using namespace GW::MATH;
+
+			//Gets player's current transform and collider
+			auto& playerTrans = registry.get<GAME::Transform>(playerEntity).objectTransform;
+			auto playerCollider = registry.get<DRAW::MeshCollection>(playerEntity).collider;
+
+			//Creates a new transform for the predicted position
+			GMATRIXF predictedTrans = playerTrans;
+			predictedTrans.row4.x = predictedPos.x;
+			predictedTrans.row4.y = predictedPos.y;
+			predictedTrans.row4.z = predictedPos.z;
+
+			//Scales player collider extents by predictedTrans scale
+			GVECTORF playerScaleVec;
+			GMatrix::GetScaleF(predictedTrans, playerScaleVec);
+
+			playerCollider.extent.x *= playerScaleVec.x;
+			playerCollider.extent.y *= playerScaleVec.y;
+			playerCollider.extent.z *= playerScaleVec.z;
+
+			//Transforms collider centerr to world space using predictedTrans
+			GMatrix::VectorXMatrixF(predictedTrans, playerCollider.center, playerCollider.center);
+
+			//Rotates collider orientation by predictedTrans rotation
+			GQUATERNIONF playerQuat;
+			GQuaternion::SetByMatrixF(predictedTrans, playerQuat);
+			GQuaternion::MultiplyQuaternionF(playerCollider.rotation, playerQuat, playerCollider.rotation);
+
+			//Iterates over all obstacles with Transform and Obstacle components
+			auto obstacleView = registry.view<GAME::Transform, DRAW::MeshCollection, Obstacle>();
+			for (auto obstacleEntity : obstacleView)
+			{
+				auto& obstacleTrans = registry.get<GAME::Transform>(obstacleEntity).objectTransform;
+				auto obstacleCollider = registry.get<DRAW::MeshCollection>(obstacleEntity).collider;
+
+				//Scales obstacle collider extents by obstacleTrans scale
+				GVECTORF obstacleScaleVec;
+				GMatrix::GetScaleF(obstacleTrans, obstacleScaleVec);
+
+				obstacleCollider.extent.x *= obstacleScaleVec.x;
+				obstacleCollider.extent.y *= obstacleScaleVec.y;
+				obstacleCollider.extent.z *= obstacleScaleVec.z;
+
+				//Transforms collider center to world space
+				GMatrix::VectorXMatrixF(obstacleTrans, obstacleCollider.center, obstacleCollider.center);
+
+				//Rotates collider orientation by obstacleTrans rotation
+				GQUATERNIONF obstacleQuat;
+				GQuaternion::SetByMatrixF(obstacleTrans, obstacleQuat);
+				GQuaternion::MultiplyQuaternionF(obstacleCollider.rotation, obstacleQuat, obstacleCollider.rotation);
+
+				//Checks collision
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(playerCollider, obstacleCollider, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION)
+				{
+					//Collision detected, return true
+					return true;
+				}
+			}
+
+			//No collision detected, return false
+			return false;
+		}
+
 	void Update_Player(entt::registry& registry, entt::entity entity)
 	{
 		//Get utility components
@@ -21,8 +91,8 @@ namespace GAME
 		float speed = (*config).at("Player").at("speed").as<float>();
 
 		//declare input variables
-		float W_KeyState, S_KeyState, A_KeyState, D_KeyState, deltaZ, deltaX = 0;
-		float Left_KeyState, Up_KeyState, Right_KeyState, Down_KeyState = 0;
+		float W_KeyState = 0, S_KeyState = 0, A_KeyState = 0, D_KeyState = 0, deltaZ = 0, deltaX = 0;
+		float Left_KeyState = 0, Up_KeyState = 0, Right_KeyState = 0, Down_KeyState = 0;
 
 		//Get input
 		input.immediateInput.GetState(G_KEY_W, W_KeyState);
@@ -34,9 +104,9 @@ namespace GAME
 		deltaZ = W_KeyState - S_KeyState;
 		deltaX = D_KeyState - A_KeyState;
 
-		
-
 		//Get movement vector magnitude
+		if (deltaX == 0 && deltaZ == 0) return;
+
 		float magnitude = sqrt(deltaX * deltaX + deltaZ * deltaZ);
 
 		//Normalize movement vector and apply movement to player transform
@@ -45,11 +115,19 @@ namespace GAME
 			deltaX /= magnitude;
 			deltaZ /= magnitude;
 
-			transform.objectTransform.row4.x += deltaX * speed * deltaTime;
-			transform.objectTransform.row4.z += deltaZ * speed * deltaTime;
+			float predictedX = transform.objectTransform.row4.x + deltaX * speed * deltaTime;
+			float predictedZ = transform.objectTransform.row4.z + deltaZ * speed * deltaTime;
+			GW::MATH::GVECTORF predictedPos{ predictedX, transform.objectTransform.row4.y, predictedZ, 1.0f };
+
+			//Checks if applying input would cause collision with an obstacle, if so does not apply movement
+			if (!WillPlayerCollide(registry, entity, predictedPos))
+			{
+				transform.objectTransform.row4.x += deltaX * speed * deltaTime;
+				transform.objectTransform.row4.z += deltaZ * speed * deltaTime;
+			}
 
 
-			// Changes player model orientation based on input
+			//Changes player model orientation based on input
 			float angle = 0.0f;
 
 			if (fabs(deltaZ) > fabs(deltaX))
@@ -64,10 +142,7 @@ namespace GAME
 				if (deltaX > 0)
 					angle = 90.0f;            // right
 				else
-				{
 					angle = 270.0f;           // left
-
-				}
 			}
 			
 			float radians = angle * (3.14159 / 180.0f);
@@ -164,6 +239,5 @@ namespace GAME
 	CONNECT_COMPONENT_LOGIC() {
 
 		registry.on_update<GAME::Player>().connect<Update_Player>();
-
 	}
 }
