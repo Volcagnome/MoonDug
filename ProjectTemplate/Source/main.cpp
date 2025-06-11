@@ -160,6 +160,15 @@ void GameplayBehavior(entt::registry& registry)
 	enemyShatter2.shatterScale = (*config).at("Enemy2").at("shatterScale").as<float>();
 	registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
 
+	//Initialize DirtGrid obstacle tag to block movement but has tile tag to allow for breaking
+	auto dirtGrid = registry.create();
+	GAME::InitializeGameEntity(registry, dirtGrid, "Tile");
+	registry.emplace<GAME::Tile>(dirtGrid);
+	registry.emplace<GAME::Obstacle>(dirtGrid);
+	GAME::Health dirtGridHealth;
+	dirtGridHealth.hp = (*config).at("Tile").at("hitpoints").as<int>();
+	registry.emplace<GAME::Health>(dirtGrid, dirtGridHealth);
+
 	//Initialize Game Manager
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);

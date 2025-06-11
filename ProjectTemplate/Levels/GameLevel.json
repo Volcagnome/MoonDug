@@ -629,7 +629,7 @@
           -2.255
         ]
       ],
-      "gametype": "Tile",
+      "gameType": "Tile",
       "is_mesh": true,
       "matrix": [
         1.0,
@@ -695,7 +695,7 @@
           -2.255
         ]
       ],
-      "gametype": "Collectible",
+      "gameType": "Collectible",
       "is_mesh": true,
       "matrix": [
         1.0,

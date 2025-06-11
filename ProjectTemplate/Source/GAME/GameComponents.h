@@ -10,6 +10,7 @@ namespace GAME
 	struct Enemy {};
 	struct Bullet {};
 	struct Collidable {};
+	struct Tile {};
 	struct Obstacle {};
 	struct ToDestroy {};
 	struct GameOver {};

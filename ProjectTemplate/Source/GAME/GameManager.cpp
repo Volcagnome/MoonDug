@@ -127,9 +127,9 @@ namespace GAME
 			}
 		}
 
-		UpdateEnemyAI(registry);  // This ensures enemies chase the player
+		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
-
+		
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
 
@@ -232,6 +232,28 @@ namespace GAME
 					{
 						Velocity& currVel = registry.get<Velocity>(*b);
 						BounceEnemy(transB.row4, currVel.velocity, colliderA);
+					}
+
+					//Bullet vs Tile
+					if (registry.all_of<Bullet>(*a) && registry.all_of<Tile>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*a);
+						Health& tileHealth = registry.get<Health>(*b);
+						tileHealth.hp--;
+						if (tileHealth.hp <= 0)
+						{
+							registry.emplace_or_replace<ToDestroy>(*b);
+						}
+					}
+					if (registry.all_of<Tile>(*a) && registry.all_of<Bullet>(*b))
+					{
+						registry.emplace_or_replace<ToDestroy>(*b);
+						Health& tileHealth = registry.get<Health>(*a);
+						tileHealth.hp--;
+						if (tileHealth.hp <= 0)
+						{
+							registry.emplace_or_replace<ToDestroy>(*a);
+						}
 					}
 
 					//Enemy vs Bullet
