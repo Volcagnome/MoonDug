@@ -8,6 +8,11 @@ namespace GAME
 {
 	using namespace GW::MATH;
 
+	namespace {
+		int enemiesKilled = 0;
+		bool cheeseSpawned = false;
+	}
+
 	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
 	{
 		//Get closest point on wall to enemy
@@ -100,6 +105,35 @@ namespace GAME
 		registry.emplace_or_replace<ToDestroy>(entity);
 	}
 
+	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
+	{
+		if (!cheeseSpawned && enemiesKilled >= 1) {
+			auto cheese = registry.create();
+			GAME::InitializeGameEntity(registry, cheese, "Collectible");
+
+			// Find player position
+			auto playerView = registry.view<GAME::Player, GAME::Transform>();
+			GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
+			auto playerIt = playerView.begin();
+			if (playerIt != playerView.end()) {
+				auto playerEntity = *playerIt;
+				const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+				playerPos = playerTransform.objectTransform.row4;
+			}
+
+			// Place cheese near player
+			if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
+				t->objectTransform.row4.x = playerPos.x + 2.0f;
+				t->objectTransform.row4.y = playerPos.y;
+				t->objectTransform.row4.z = playerPos.z;
+			}
+
+			registry.emplace<GAME::Cheese>(cheese);
+			registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // 300 points!
+			cheeseSpawned = true;
+		}
+	}
+
     void Update_GameManager(entt::registry& registry, entt::entity entity) 
 	{
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
@@ -159,7 +193,9 @@ namespace GAME
 		}
 
 		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
-
+		
+		// After incrementing enemiesKilled, call:
+		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
 		
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
@@ -186,7 +222,6 @@ namespace GAME
 			registry.patch<GAME::Player>(playerEntity);
 		}
 
-
 		//Update inflated enemies
 		auto inflatedView = registry.view<GAME::Deflate>();
 		for (auto infEnemy : inflatedView)
@@ -203,7 +238,6 @@ namespace GAME
 			}
 		}
 
-
 		//Update transform entities
 		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
 
@@ -218,8 +252,6 @@ namespace GAME
 				gpuInstance.transform = trans.objectTransform;
 			}
 		}
-
-
 
 		//Update collisions
 		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
@@ -321,8 +353,10 @@ namespace GAME
 						Inflation& inf = registry.get<Inflation>(*a);
 						inf.inflationLevel += 1;
 
-						if (inf.inflationLevel > inf.maxInflation)
+						if (inf.inflationLevel > inf.maxInflation) {
 							registry.emplace_or_replace<ToDestroy>(*a);
+							enemiesKilled++;
+						}
 						else
 							ChangeEnemyInflationModel(registry, *a);
 
@@ -337,8 +371,10 @@ namespace GAME
 						Inflation& inf = registry.get<Inflation>(*b);
 						inf.inflationLevel += 1;
 
-						if (inf.inflationLevel > inf.maxInflation)
+						if (inf.inflationLevel > inf.maxInflation) {
 							registry.emplace_or_replace<ToDestroy>(*b);
+							enemiesKilled++;
+						}
 						else
 							ChangeEnemyInflationModel(registry, *b);
 						//registry.emplace_or_replace<ToDestroy>(*b);
@@ -371,6 +407,29 @@ namespace GAME
 							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
 							registry.emplace<GAME::Invul>((*b), playerInvul);
 						}
+					}
+
+					//Cheese vs Player
+					if (registry.all_of<Player>(*a) && registry.all_of<Cheese>(*b))
+					{
+						// Add to player's score, if both have Score components
+						if (auto* playerScore = registry.try_get<Score>(*a)) {
+							if (auto* cheeseScore = registry.try_get<Score>(*b)) {
+								playerScore->value += cheeseScore->value;
+							}
+						}
+						registry.emplace_or_replace<ToDestroy>(*b);
+						std::cout << "Cheese collected!" << std::endl;
+					}
+					if (registry.all_of<Cheese>(*a) && registry.all_of<Player>(*b))
+					{
+						if (auto* playerScore = registry.try_get<Score>(*b)) {
+							if (auto* cheeseScore = registry.try_get<Score>(*a)) {
+								playerScore->value += cheeseScore->value;
+							}
+						}
+						registry.emplace_or_replace<ToDestroy>(*a);
+						std::cout << "Cheese collected!" << std::endl;
 					}
 				}
 			}
