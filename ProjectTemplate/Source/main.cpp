@@ -5,9 +5,8 @@
 // include all components, tags, and systems used by this program
 #include "DRAW/DrawComponents.h"
 #include "GAME/GameComponents.h"
+#include "GAME/GameManager.h"
 #include "APP/Window.hpp"
-
-
 
 // Local routines for specific application behavior
 void GraphicsBehavior(entt::registry& registry);
@@ -17,7 +16,6 @@ void MainLoopBehavior(entt::registry& registry);
 // Architecture is based on components/entities pushing updates to other components/entities (via "patch" function)
 int main()
 {
-
 	// All components, tags, and systems are stored in a single registry
 	entt::registry registry;	
 
@@ -131,16 +129,24 @@ void GameplayBehavior(entt::registry& registry)
 	//Initialize Player
 	auto player = registry.create();
 	GAME::InitializeGameEntity(registry, player, "Player");
-	registry.emplace<GAME::Player>(player);
+	GAME::Player playerComp;
+	playerComp.attackCooldown = (*config).at("Player").at("firerate").as<float>();
+	playerComp.speed = (*config).at("Player").at("speed").as<float>();
+	registry.emplace<GAME::Player>(player, playerComp);
 	GAME::Health playerHealth;
 	playerHealth.hp = (*config).at("Player").at("hitpoints").as<int>();
 	registry.emplace<GAME::Health>(player, playerHealth);
+	GAME::HoseWeapon playerHose;
+	playerHose.maxLength = (*config).at("HoseSeg").at("maxLength").as<int>();
+	playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
+	registry.emplace<GAME::HoseWeapon>(player, playerHose);
 
 	//Initialize Enemy
 	auto enemy = registry.create();
 	GAME::InitializeGameEntity(registry, enemy, "Enemy1");
 	GAME::Enemy enemyComp;
 	enemyComp.enemyType = 1;
+	enemyComp.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
 	registry.emplace<GAME::Enemy>(enemy, enemyComp);
 
 	GAME::InitializeEnemy(registry, enemy);
@@ -155,6 +161,7 @@ void GameplayBehavior(entt::registry& registry)
 	GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
 	GAME::Enemy enemyComp2;
 	enemyComp2.enemyType = 2;
+	enemyComp2.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
 	registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
 
 	GAME::InitializeEnemy(registry, enemy2);
@@ -172,9 +179,9 @@ void GameplayBehavior(entt::registry& registry)
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);
 
+	//Prints initial score to console
+	GAME::AddScoreAndPrint(registry, 0);
 }
-
-
 
 
 // This function will be called by the main loop to update the main loop

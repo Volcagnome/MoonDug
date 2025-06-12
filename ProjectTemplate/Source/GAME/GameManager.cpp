@@ -1,4 +1,5 @@
 ﻿#include "GameComponents.h"
+#include "GameManager.h"
 #include "../CCL.h"
 #include "../DRAW/DrawComponents.h"
 #include "../UTIL/Utilities.h"
@@ -8,140 +9,19 @@ namespace GAME
 {
 	using namespace GW::MATH;
 
-	namespace {
+	namespace
+	{
 		int enemiesKilled = 0;
 		bool cheeseSpawned = false;
 	}
 
-	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
-	{
-		//Get closest point on wall to enemy
-		GVECTORF normal;
-		GCollision::ClosestPointToOBBF(obstacleBox, enemyPos, normal);
-
-		//Get vector from wall to enemy
-		GVector::SubtractVectorF(enemyPos, normal, normal);
-		normal.y, normal.w = 0;
-		GVector::NormalizeF(normal, normal);
-
-		//Get dot product of the enemy velocity and the normal vector
-		float dotProd;
-		GVector::DotF(enemyVel, normal, dotProd);
-
-		//Scale vector and subtract from current velocity.
-		dotProd *= 2.0f;
-		GVector::ScaleF(normal, dotProd, normal);
-		GVector::SubtractVectorF(enemyVel, normal, enemyVel);
-
-	}
-
-	void UpdateEnemyAI(entt::registry& registry)
-	{
-		auto playerView = registry.view<GAME::Player, GAME::Transform>();
-		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
-
-		if (playerView.begin() == playerView.end())
-			return; // No player found
-
-		auto playerEntity = *playerView.begin();
-		const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-
-		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
-
-		for (auto enemy : enemyView)
-		{
-			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
-			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
-
-			// Calculate direction to player
-			GW::MATH::GVECTORF toPlayer;
-			GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
-			toPlayer.y = 0.0f; toPlayer.w = 0.0f;
-
-			// Normalize direction
-			GW::MATH::GVECTORF normalized;
-			GW::MATH::GVector::NormalizeF(toPlayer, normalized);
-
-			// Apply velocity to chase player
-			enemyVelocity.velocity = {
-				normalized.x * enemySpeed,
-				0.0f,
-				normalized.z * enemySpeed,
-				0.0f
-			};
-
-		}
-	}
-
-	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity)
-	{
-		Inflation& origInfl = registry.get<Inflation>(entity);
-		Transform& trans = registry.get<Transform>(entity);
-		Enemy enemy = registry.get<Enemy>(entity);
-
-		std::string name = "";
-
-		if (origInfl.inflationLevel > 0)
-			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(origInfl.inflationLevel);
-		else
-			name = "Enemy" + std::to_string(enemy.enemyType);
-
-		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-		auto newEnemy = registry.create();
-		registry.emplace<GAME::Enemy>(newEnemy, enemy);
-		InitializeGameEntity(registry, newEnemy, name, trans);
-		InitializeEnemy(registry, newEnemy);
-		Inflation& newInfl = registry.get<Inflation>(newEnemy);
-		newInfl.inflationLevel = origInfl.inflationLevel;
-
-		if (newInfl.inflationLevel > 0)
-		{
-			Deflate def;
-			def.cooldown = newInfl.deflationCooldown;
-			registry.emplace_or_replace<Deflate>(newEnemy, def);
-		}
-
-		registry.emplace_or_replace<ToDestroy>(entity);
-	}
-
-	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
-	{
-		if (!cheeseSpawned && enemiesKilled >= 1) {
-			auto cheese = registry.create();
-			GAME::InitializeGameEntity(registry, cheese, "Collectible");
-
-			// Find player position
-			auto playerView = registry.view<GAME::Player, GAME::Transform>();
-			GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
-			auto playerIt = playerView.begin();
-			if (playerIt != playerView.end()) {
-				auto playerEntity = *playerIt;
-				const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-				playerPos = playerTransform.objectTransform.row4;
-			}
-
-			// Place cheese near player
-			if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
-				t->objectTransform.row4.x = playerPos.x + 2.0f;
-				t->objectTransform.row4.y = playerPos.y;
-				t->objectTransform.row4.z = playerPos.z;
-			}
-
-			registry.emplace<GAME::Cheese>(cheese);
-			registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // 300 points!
-			cheeseSpawned = true;
-		}
-	}
-
-    void Update_GameManager(entt::registry& registry, entt::entity entity) 
+	void Update_GameManager(entt::registry& registry, entt::entity entity)
 	{
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
 		//Check game state
 		auto checkPlayerView = registry.view<Player>();
-
 
 		for (auto player : checkPlayerView)
 		{
@@ -193,10 +73,10 @@ namespace GAME
 		}
 
 		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
-		
+
 		// After incrementing enemiesKilled, call:
-		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
-		
+		//SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
 
@@ -299,7 +179,7 @@ namespace GAME
 				if (result == GCollision::GCollisionCheck::COLLISION)
 				{
 					//collision has occurred
-					
+
 					//Bullet vs Wall
 					if (registry.all_of<Bullet>(*a) && registry.all_of<Obstacle>(*b))
 					{
@@ -345,47 +225,13 @@ namespace GAME
 						}
 					}
 
-					//Enemy vs Bullet
-					if (registry.all_of<Enemy>(*a) && registry.all_of<Bullet>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*b);
+					CollisionCheck_HoseEndvsEnemy(registry, *a, *b);
 
-						Inflation& inf = registry.get<Inflation>(*a);
-						inf.inflationLevel += 1;
-
-						if (inf.inflationLevel > inf.maxInflation) {
-							registry.emplace_or_replace<ToDestroy>(*a);
-							enemiesKilled++;
-						}
-						else
-							ChangeEnemyInflationModel(registry, *a);
-
-						//Health& enemyHealth = registry.get<Health>(*a);
-						//enemyHealth.hp--;
-
-					}
-					if (registry.all_of<Bullet>(*a) && registry.all_of<Enemy>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*a);
-
-						Inflation& inf = registry.get<Inflation>(*b);
-						inf.inflationLevel += 1;
-
-						if (inf.inflationLevel > inf.maxInflation) {
-							registry.emplace_or_replace<ToDestroy>(*b);
-							enemiesKilled++;
-						}
-						else
-							ChangeEnemyInflationModel(registry, *b);
-						//registry.emplace_or_replace<ToDestroy>(*b);
-						//Health& enemyHealth = registry.get<Health>(*b);
-						//enemyHealth.hp--;
-					}
 
 					//Enemy vs Player
 					if (registry.all_of<Player>(*a) && registry.all_of<Enemy>(*b))
 					{
-						if(!registry.try_get<Invul>(*a))
+						if (!registry.try_get<Invul>(*a))
 						{
 							Health& playerHealth = registry.get<Health>(*a);
 							playerHealth.hp--;
@@ -393,7 +239,7 @@ namespace GAME
 							GAME::Invul playerInvul;
 							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
 							registry.emplace<GAME::Invul>((*a), playerInvul);
-							
+
 						}
 					}
 					if (registry.all_of<Enemy>(*a) && registry.all_of<Player>(*b))
@@ -420,6 +266,7 @@ namespace GAME
 						}
 						registry.emplace_or_replace<ToDestroy>(*b);
 						std::cout << "Cheese collected!" << std::endl;
+
 					}
 					if (registry.all_of<Cheese>(*a) && registry.all_of<Player>(*b))
 					{
@@ -433,15 +280,245 @@ namespace GAME
 					}
 				}
 			}
+
+
+			//Destroy objects with ToDestroy tag
+			auto destroyView = registry.view<ToDestroy>();
+			for (auto ent : destroyView)
+				registry.destroy(ent);
+
+		}
+	}
+
+	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
+	{
+		//Get closest point on wall to enemy
+		GVECTORF normal;
+		GCollision::ClosestPointToOBBF(obstacleBox, enemyPos, normal);
+
+		//Get vector from wall to enemy
+		GVector::SubtractVectorF(enemyPos, normal, normal);
+		normal.y, normal.w = 0;
+		GVector::NormalizeF(normal, normal);
+
+		//Get dot product of the enemy velocity and the normal vector
+		float dotProd;
+		GVector::DotF(enemyVel, normal, dotProd);
+
+		//Scale vector and subtract from current velocity.
+		dotProd *= 2.0f;
+		GVector::ScaleF(normal, dotProd, normal);
+		GVector::SubtractVectorF(enemyVel, normal, enemyVel);
+
+	}
+
+	void UpdateEnemyAI(entt::registry& registry)
+	{
+		auto playerView = registry.view<GAME::Player, GAME::Transform>();
+		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
+
+		if (playerView.begin() == playerView.end())
+			return; // No player found
+
+		auto playerEntity = *playerView.begin();
+		const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
+
+		for (auto enemy : enemyView)
+		{
+			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
+			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
+
+			// Calculate direction to player
+			GW::MATH::GVECTORF toPlayer;
+			GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
+			toPlayer.y = 0.0f; toPlayer.w = 0.0f;
+
+			// Normalize direction
+			GW::MATH::GVECTORF normalized;
+			GW::MATH::GVector::NormalizeF(toPlayer, normalized);
+
+			// Apply velocity to chase player
+			enemyVelocity.velocity = {
+				normalized.x * enemySpeed,
+				0.0f,
+				normalized.z * enemySpeed,
+				0.0f
+			};
+
+		}
+	}
+
+	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		//If enemy collides with HoseEnd
+		if (registry.all_of<Enemy>(a) && registry.all_of<HoseEnd>(b) && !registry.all_of<HoseAttached>(a))
+		{
+			//Gets player
+			auto playerView = registry.view<Player, HoseWeapon, HoseExtRet>();
+			for (auto player : playerView)
+			{
+				//Gets player hose weapon
+				auto& hose = registry.get<HoseWeapon>(player);
+
+				//If hose is already attached to an enemy, exit function
+				if (hose.attachedEnemy != entt::null)
+					return;
+
+				//Start attack cooldown if not already in progress
+				if (!registry.all_of<Firing>(player))
+				{
+					Player playerComp = registry.get<Player>(player);
+
+					Firing newFiringState;
+					newFiringState.cooldown = playerComp.attackCooldown;
+					registry.emplace<Firing>(player, newFiringState);
+				}
+
+				//Get enemy's Inflation component and add +1 level
+				auto& inf = registry.get<Inflation>(a);
+				inf.inflationLevel += 1;
+
+				//If inflation level is greater than max, destroy enemy. Otherwise attach hose and change enemy model.
+				if (inf.inflationLevel > inf.maxInflation)
+					KillEnemy(registry, a);
+
+				else
+				{
+					//if hose is currently extending/retracting, stop
+					if (registry.all_of<HoseExtRet>(player))
+						registry.remove<HoseExtRet>(player);
+
+					//Set attachedEnemy variable to entity "a" and add HoseAttached component to them
+					hose.attachedEnemy = a;
+					registry.emplace_or_replace<HoseAttached>(a);
+
+					ChangeEnemyInflationModel(registry, a);
+				}
+
+			}
+		}//Same as above
+		if (registry.all_of<HoseEnd>(a) && registry.all_of<Enemy>(b) && !registry.all_of<HoseAttached>(b))
+		{
+
+			auto playerView = registry.view<Player, HoseWeapon, HoseExtRet>();
+			for (auto player : playerView)
+			{
+				auto& hose = registry.get<HoseWeapon>(player);
+
+				if (hose.attachedEnemy != entt::null)
+					return;
+
+				if (!registry.all_of<Firing>(player))
+				{
+					Player playerComp = registry.get<Player>(player);
+
+					Firing newFiringState;
+					newFiringState.cooldown = playerComp.attackCooldown;
+					registry.emplace<Firing>(player, newFiringState);
+				}
+
+				auto& inf = registry.get<Inflation>(b);
+				inf.inflationLevel += 1;
+
+				if (inf.inflationLevel > inf.maxInflation)
+					KillEnemy(registry, b);
+
+				else
+				{
+					if (registry.all_of<HoseExtRet>(player))
+						registry.remove<HoseExtRet>(player);
+
+					hose.attachedEnemy = b;
+					registry.emplace_or_replace<HoseAttached>(b);
+
+					ChangeEnemyInflationModel(registry, b);
+				}
+
+			}
+		}
+	}
+
+	void AddScoreAndPrint(entt::registry& registry, int points)
+	{
+		auto playerView = registry.view<Score>();
+		for (auto player : playerView)
+		{
+			Player& playerComp = registry.get<Player>(player);
+			playerComp.score += points;
+
+			std::cout << "Score: " << playerComp.score << std::endl;
 		}
 
-		//Destroy objects with ToDestroy tag
-		auto destroyView = registry.view<ToDestroy>();
-		for (auto ent : destroyView)
+	}
+
+	void KillEnemy(entt::registry& registry, entt::entity& enemy)
+	{
+		enemiesKilled++;
+
+		registry.emplace_or_replace<ToDestroy>(enemy);
+
+		Enemy enemyComp = registry.get<Enemy>(enemy);
+
+		AddScoreAndPrint(registry, enemyComp.killPoints);
+	}
+
+
+	//Destroys enemy and replaces with another with updated model (used for inflation and deflation)
+	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity)
+	{
+		//Gets Inflation component
+		Inflation& origInfl = registry.get<Inflation>(entity);
+
+		//Get's enemy's transform and Enemy component
+		Transform& trans = registry.get<Transform>(entity);
+		Enemy enemy = registry.get<Enemy>(entity);
+
+		std::string name = "";
+
+		//Concatenate's correct ini entry using enemy type and inflation level
+		if (origInfl.inflationLevel > 0)
+			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(origInfl.inflationLevel);
+		else
+			name = "Enemy" + std::to_string(enemy.enemyType);
+
+		//Creates new enemy, initializes with original enemy's transform, enemy type and inflation level. 
+		auto newEnemy = registry.create();
+		registry.emplace<GAME::Enemy>(newEnemy, enemy);
+		InitializeGameEntity(registry, newEnemy, name, trans);
+		InitializeEnemy(registry, newEnemy);
+		Inflation& newInfl = registry.get<Inflation>(newEnemy);
+		newInfl.inflationLevel = origInfl.inflationLevel;
+
+		//If hose was attached to original enemy, attaches to new enemy
+		if (registry.all_of<HoseAttached>(entity))
 		{
-			registry.destroy(ent);
+			registry.emplace<HoseAttached>(newEnemy);
+
+			auto hoseView = registry.view<HoseWeapon>();
+			for (auto player : hoseView)
+			{
+				//Sets hose's attachedEnemy to new enemy
+				HoseWeapon& hose = registry.get<HoseWeapon>(player);
+				hose.attachedEnemy = newEnemy;
+			}
 		}
-    }
+
+		//If enemy's inflation is greater than 0 starts Deflation cooldown
+		if (newInfl.inflationLevel > 0)
+		{
+			Deflate def;
+			def.cooldown = newInfl.deflationCooldown;
+			registry.emplace_or_replace<Deflate>(newEnemy, def);
+		}
+
+		//Destroys original enemy
+		registry.emplace_or_replace<ToDestroy>(entity);
+	}
 
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName)
 	{
@@ -532,11 +609,12 @@ namespace GAME
 		enemyHealth.hp = (*config).at("Enemy1").at("hitpoints").as<int>();
 		registry.emplace<GAME::Health>(enemy, enemyHealth);
 
+		//Inflation
 		GAME::Inflation infl;
 		infl.deflationCooldown = (*config).at("EnemyInflation").at("deflateCooldown").as<int>();
 		infl.maxInflation = (*config).at("EnemyInflation").at("maxInflationLevel").as<int>();
 		registry.emplace<GAME::Inflation>(enemy, infl);
-		
+
 	}
 
 
@@ -626,8 +704,38 @@ namespace GAME
 		}
 	}
 
+	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
+	{
+		if (!cheeseSpawned && enemiesKilled >= 1) {
+			auto cheese = registry.create();
+			GAME::InitializeGameEntity(registry, cheese, "Collectible");
+
+			// Find player position
+			auto playerView = registry.view<GAME::Player, GAME::Transform>();
+			GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
+			auto playerIt = playerView.begin();
+			if (playerIt != playerView.end()) {
+				auto playerEntity = *playerIt;
+				const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+				playerPos = playerTransform.objectTransform.row4;
+			}
+
+			// Place cheese near player
+			if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
+				t->objectTransform.row4.x = playerPos.x + 2.0f;
+				t->objectTransform.row4.y = playerPos.y;
+				t->objectTransform.row4.z = playerPos.z;
+			}
+
+			registry.emplace<GAME::Cheese>(cheese);
+			registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // 300 points!
+			cheeseSpawned = true;
+		}
+	}
+
 	CONNECT_COMPONENT_LOGIC() {
 
 		registry.on_update<GAME::GameManager>().connect<Update_GameManager>();
+
 	}
 }

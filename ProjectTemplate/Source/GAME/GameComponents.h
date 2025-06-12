@@ -6,8 +6,6 @@
 namespace GAME
 {
 	///*** Tags ***///
-	struct Player {};
-	struct Enemy { int enemyType = 0; };
 	struct Bullet {};
 	struct Collidable {};
 	struct Tile {};
@@ -16,13 +14,26 @@ namespace GAME
 	struct GameOver {};
 	struct GameManager {};
 	struct FollowPlayer{};
+	struct HoseEnd {};
+	struct HoseAttached {};
 
 	struct Cheese {}; // Add this tag for Cheese entities
 
 	///*** Components ***///
+	struct Player { int score; float attackCooldown; float speed; };
+	struct Enemy { int enemyType = 0; int killPoints = 0; };
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
 	struct Deflate { float cooldown; };
+	struct HoseWeapon
+	{
+		int maxLength = 0;
+		int currentLength = 0;
+		std::vector<entt::entity> hoseSegs;
+		float extendInterval = 0;
+		entt::entity attachedEnemy = entt::null;
+	};
+	struct HoseExtRet { bool isExtending;  float segmentCooldown; };
 
 	struct Score { int value; }; // Add this to track score
 
@@ -41,6 +52,7 @@ namespace GAME
 		int maxInflation = 0;
 		int deflationCooldown = 0;
 	};
+
 	struct Coordinates
 	{
 		float x;
