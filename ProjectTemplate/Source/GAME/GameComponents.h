@@ -37,11 +37,19 @@ namespace GAME
 		int maxInflation = 0;
 		int deflationCooldown = 0;
 	};
+	struct Coordinates
+	{
+		float x;
+		float y;
+	};
 	
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
 	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
 	void InitializeEnemy(entt::registry& registry, entt::entity& enemy);
+
+	std::vector<std::vector<bool>> LoadLevelLayout(const std::string& filepath);
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<bool>>& layout);
 
 }// namespace GAME
 #endif // !GAME_COMPONENTS_H_

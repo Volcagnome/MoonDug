@@ -158,7 +158,7 @@ namespace GAME
 			}
 		}
 
-		UpdateEnemyAI(registry);  // This ensures enemies chase the player
+		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
 		
 		//Update moving non-player entitites
@@ -490,6 +490,81 @@ namespace GAME
 		newVelocity.velocity = { 1 * speed, 0, 1 * speed };
 
 		registry.emplace<GAME::Velocity>(entity, newVelocity);
+	}
+
+	std::vector<std::vector<bool>> LoadLevelLayout(const std::string& filepath)
+	{
+		std::fstream file(filepath);
+		std::vector<std::vector<bool>> layout;
+
+		if (!file.is_open())
+		{
+			std::cout << "Failed to open layout file: " << filepath << std::endl;
+			return layout;
+		}
+
+		std::string line;
+
+		while (std::getline(file, line))
+		{
+			std::vector<bool> row;
+			for (char entry : line)
+			{
+				if (entry == 'X')
+					row.push_back(true);
+				else if (entry == '0')
+					row.push_back(false);
+			}
+
+			if (!row.empty())
+				layout.push_back(row);
+		}
+
+		return layout;
+	}
+
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<bool>>& layout)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		int rows = layout.size();
+		int cols = layout[0].size();
+
+		float spacing = 5.0f;
+
+		float startX = -((cols - 1) / 2.0f) * spacing;
+		float startY = ((rows - 2) / 2.0f) * spacing;
+
+		float x = startX;
+		float y = startY;
+
+		for (int i = 0; i < rows; i++)
+		{
+			for (int j = 0; j < cols; j++)
+			{
+				if (layout[i][j])
+				{
+					auto tile = registry.create();
+					GAME::InitializeGameEntity(registry, tile, "Tile");
+					registry.emplace<GAME::Tile>(tile);
+					registry.emplace<GAME::Obstacle>(tile);
+
+					GAME::Health dirtGridHealth;
+					dirtGridHealth.hp = (*config).at("Tile").at("hitpoints").as<int>();
+					registry.emplace<GAME::Health>(tile, dirtGridHealth);
+
+					GAME::Coordinates coords;
+					coords.x = x;
+					coords.y = y;
+					GAME::Transform& trans = registry.get<GAME::Transform>(tile);
+					trans.objectTransform.row4.x = coords.x;
+					trans.objectTransform.row4.z = coords.y;
+				}
+				x += spacing;
+			}
+			y -= spacing;
+			x = startX;
+		}
 	}
 
 	CONNECT_COMPONENT_LOGIC() {
