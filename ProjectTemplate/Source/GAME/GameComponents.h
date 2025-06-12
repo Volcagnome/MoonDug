@@ -7,7 +7,7 @@ namespace GAME
 {
 	///*** Tags ***///
 	struct Player {};
-	struct Enemy {};
+	struct Enemy { int enemyType = 0; };
 	struct Bullet {};
 	struct Collidable {};
 	struct Tile {};
@@ -20,6 +20,8 @@ namespace GAME
 	///*** Components ***///
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
+	struct Deflate { float cooldown; };
+
 	struct Invul { float cooldown; };
 	struct Velocity { GW::MATH::GVECTORF velocity;};
 	struct Health { int hp;};
@@ -29,10 +31,15 @@ namespace GAME
 		int shatterAmount; 
 		float shatterScale;
 	};
-	
+	struct Inflation
+	{
+		int inflationLevel = 0;
+		int maxInflation = 0;
+		int deflationCooldown = 0;
+	};
 	
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
-	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, const Transform transform);
+	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
 	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
 	void InitializeEnemy(entt::registry& registry, entt::entity& enemy);
 

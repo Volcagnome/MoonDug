@@ -139,7 +139,9 @@ void GameplayBehavior(entt::registry& registry)
 	//Initialize Enemy
 	auto enemy = registry.create();
 	GAME::InitializeGameEntity(registry, enemy, "Enemy1");
-	registry.emplace<GAME::Enemy>(enemy);
+	GAME::Enemy enemyComp;
+	enemyComp.enemyType = 1;
+	registry.emplace<GAME::Enemy>(enemy, enemyComp);
 
 	GAME::InitializeEnemy(registry, enemy);
 	GAME::Shatters enemyShatter;
@@ -151,7 +153,9 @@ void GameplayBehavior(entt::registry& registry)
 	//Initialize Enemy2
 	auto enemy2 = registry.create();
 	GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-	registry.emplace<GAME::Enemy>(enemy2);
+	GAME::Enemy enemyComp2;
+	enemyComp2.enemyType = 2;
+	registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
 
 	GAME::InitializeEnemy(registry, enemy2);
 	GAME::Shatters enemyShatter2;

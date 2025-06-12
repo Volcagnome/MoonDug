@@ -69,6 +69,37 @@ namespace GAME
 		}
 	}
 
+	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity)
+	{
+		Inflation& origInfl = registry.get<Inflation>(entity);
+		Transform& trans = registry.get<Transform>(entity);
+		Enemy enemy = registry.get<Enemy>(entity);
+
+		std::string name = "";
+
+		if (origInfl.inflationLevel > 0)
+			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(origInfl.inflationLevel);
+		else
+			name = "Enemy" + std::to_string(enemy.enemyType);
+
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		auto newEnemy = registry.create();
+		registry.emplace<GAME::Enemy>(newEnemy, enemy);
+		InitializeGameEntity(registry, newEnemy, name, trans);
+		InitializeEnemy(registry, newEnemy);
+		Inflation& newInfl = registry.get<Inflation>(newEnemy);
+		newInfl.inflationLevel = origInfl.inflationLevel;
+
+		if (newInfl.inflationLevel > 0)
+		{
+			Deflate def;
+			def.cooldown = newInfl.deflationCooldown;
+			registry.emplace_or_replace<Deflate>(newEnemy, def);
+		}
+
+		registry.emplace_or_replace<ToDestroy>(entity);
+	}
+
     void Update_GameManager(entt::registry& registry, entt::entity entity) 
 	{
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
@@ -127,7 +158,7 @@ namespace GAME
 			}
 		}
 
-		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
+		UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
 		
 		//Update moving non-player entitites
@@ -135,6 +166,12 @@ namespace GAME
 
 		for (auto velocityEntity : velocityEntityView)
 		{
+			if (auto infl = registry.try_get<Inflation>(velocityEntity))
+			{
+				if (infl->inflationLevel > 0)
+					continue;
+			}
+
 			Transform& trans = velocityEntityView.get<GAME::Transform>(velocityEntity);
 			Velocity& vel = velocityEntityView.get<GAME::Velocity>(velocityEntity);
 
@@ -148,6 +185,24 @@ namespace GAME
 		{
 			registry.patch<GAME::Player>(playerEntity);
 		}
+
+
+		//Update inflated enemies
+		auto inflatedView = registry.view<GAME::Deflate>();
+		for (auto infEnemy : inflatedView)
+		{
+			Deflate& def = registry.get<Deflate>(infEnemy);
+			Inflation& inf = registry.get<Inflation>(infEnemy);
+
+			def.cooldown -= deltaTime;
+
+			if (def.cooldown <= 0.0f)
+			{
+				inf.inflationLevel -= 1;
+				ChangeEnemyInflationModel(registry, infEnemy);
+			}
+		}
+
 
 		//Update transform entities
 		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
@@ -163,6 +218,8 @@ namespace GAME
 				gpuInstance.transform = trans.objectTransform;
 			}
 		}
+
+
 
 		//Update collisions
 		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
@@ -260,15 +317,33 @@ namespace GAME
 					if (registry.all_of<Enemy>(*a) && registry.all_of<Bullet>(*b))
 					{
 						registry.emplace_or_replace<ToDestroy>(*b);
-						Health& enemyHealth = registry.get<Health>(*a);
-						enemyHealth.hp--;
+
+						Inflation& inf = registry.get<Inflation>(*a);
+						inf.inflationLevel += 1;
+
+						if (inf.inflationLevel > inf.maxInflation)
+							registry.emplace_or_replace<ToDestroy>(*a);
+						else
+							ChangeEnemyInflationModel(registry, *a);
+
+						//Health& enemyHealth = registry.get<Health>(*a);
+						//enemyHealth.hp--;
 
 					}
 					if (registry.all_of<Bullet>(*a) && registry.all_of<Enemy>(*b))
 					{
 						registry.emplace_or_replace<ToDestroy>(*a);
-						Health& enemyHealth = registry.get<Health>(*b);
-						enemyHealth.hp--;
+
+						Inflation& inf = registry.get<Inflation>(*b);
+						inf.inflationLevel += 1;
+
+						if (inf.inflationLevel > inf.maxInflation)
+							registry.emplace_or_replace<ToDestroy>(*b);
+						else
+							ChangeEnemyInflationModel(registry, *b);
+						//registry.emplace_or_replace<ToDestroy>(*b);
+						//Health& enemyHealth = registry.get<Health>(*b);
+						//enemyHealth.hp--;
 					}
 
 					//Enemy vs Player
@@ -363,6 +438,7 @@ namespace GAME
 			DRAW::GPUInstance entityGPUInst = registry.get<DRAW::GPUInstance>(entityCollection.entityList[i]);
 			DRAW::GeometryData entityGeoData = registry.get<DRAW::GeometryData>(entityCollection.entityList[i]);
 
+			entityGPUInst.transform = playerPos.objectTransform;
 
 			registry.emplace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
 			registry.emplace<DRAW::GeometryData>(entityMesh, entityGeoData);
@@ -397,6 +473,10 @@ namespace GAME
 		enemyHealth.hp = (*config).at("Enemy1").at("hitpoints").as<int>();
 		registry.emplace<GAME::Health>(enemy, enemyHealth);
 
+		GAME::Inflation infl;
+		infl.deflationCooldown = (*config).at("EnemyInflation").at("deflateCooldown").as<int>();
+		infl.maxInflation = (*config).at("EnemyInflation").at("maxInflationLevel").as<int>();
+		registry.emplace<GAME::Inflation>(enemy, infl);
 		
 	}
 
