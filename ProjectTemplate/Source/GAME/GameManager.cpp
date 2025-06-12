@@ -133,161 +133,133 @@ namespace GAME
 			}
 		}
 
+
+
+
 		//Update collisions
+
 		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
 
-		for (auto a = collisionView.begin(); a != collisionView.end(); a++)
-		{
-			using namespace GW::MATH;
 
-			auto colliderA = registry.get<DRAW::MeshCollection>(*a).collider;
-			auto& transA = registry.get<Transform>(*a).objectTransform;
+		std::unordered_map<entt::entity, TransformedCollider> transformedColliders;
 
-			GVECTORF scaleVecA;
-			GMatrix::GetScaleF(transA, scaleVecA);
-			colliderA.extent.x *= scaleVecA.x;
-			colliderA.extent.y *= scaleVecA.y;
-			colliderA.extent.z *= scaleVecA.z;
+		for (auto entity : collisionView) {
+			auto& mesh = registry.get<DRAW::MeshCollection>(entity);
+			auto& trans = registry.get<Transform>(entity).objectTransform;
 
-			GMatrix::VectorXMatrixF(transA, colliderA.center, colliderA.center);
+			GVECTORF scaleVec;
+			GMatrix::GetScaleF(trans, scaleVec);
 
-			GQUATERNIONF qA;
-			GQuaternion::SetByMatrixF(transA, qA);
-			GQuaternion::MultiplyQuaternionF(colliderA.rotation, qA, colliderA.rotation);
+			auto collider = mesh.collider;
+			collider.extent.x *= scaleVec.x;
+			collider.extent.y *= scaleVec.y;
+			collider.extent.z *= scaleVec.z;
 
-			auto b = a;
-			for (b++; b != collisionView.end(); b++)
-			{
-				auto colliderB = registry.get<DRAW::MeshCollection>(*b).collider;
-				auto& transB = registry.get<Transform>(*b).objectTransform;
+			GMatrix::VectorXMatrixF(trans, collider.center, collider.center);
 
-				GVECTORF scaleVecB;
-				GMatrix::GetScaleF(transB, scaleVecB);
-				colliderB.extent.x *= scaleVecB.x;
-				colliderB.extent.y *= scaleVecB.y;
-				colliderB.extent.z *= scaleVecB.z;
+			GQUATERNIONF q;
+			GQuaternion::SetByMatrixF(trans, q);
+			GQuaternion::MultiplyQuaternionF(collider.rotation, q, collider.rotation);
 
-				GMatrix::VectorXMatrixF(transB, colliderB.center, colliderB.center);
+			transformedColliders[entity] = { collider, trans };
+		}
 
-				GQUATERNIONF qB;
-				GQuaternion::SetByMatrixF(transB, qB);
-				GQuaternion::MultiplyQuaternionF(colliderB.rotation, qB, colliderB.rotation);
+		auto tiles = registry.view<Tile, Collidable>();
+		auto enemies = registry.view<Enemy, Collidable>();
+		auto players = registry.view<Player, Collidable>();
+		auto obstacles = registry.view<Obstacle, Collidable>();
+		auto cheeses = registry.view<Cheese, Collidable>();
+		auto hoseEnds = registry.view<HoseEnd, Collidable>();
+
+		//Enemy vs Obstacle
+		for (auto enemy : enemies) {
+			for (auto obstacle : obstacles) {
+
+				auto& colA = transformedColliders[enemy].collider;
+				auto& colB = transformedColliders[obstacle].collider;
 
 				GCollision::GCollisionCheck result;
-				GCollision::TestOBBToOBBF(colliderA, colliderB, result);
+				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				if (result == GCollision::GCollisionCheck::COLLISION)
-				{
-					//collision has occurred
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
+					auto& transObstacle = registry.get<Transform>(obstacle).objectTransform;
+					auto& vel = registry.get<Velocity>(enemy).velocity;
 
-					//Bullet vs Wall
-					if (registry.all_of<Bullet>(*a) && registry.all_of<Obstacle>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*a);
-					}
-					if (registry.all_of<Obstacle>(*a) && registry.all_of<Bullet>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*b);
-					}
-
-					//Enemy vs wall
-					if (registry.all_of<Enemy>(*a) && registry.all_of<Obstacle>(*b))
-					{
-						Velocity& currVel = registry.get<Velocity>(*a);
-						BounceEnemy(transA.row4, currVel.velocity, colliderB);
-
-					}
-					if (registry.all_of<Obstacle>(*a) && registry.all_of<Enemy>(*b))
-					{
-						Velocity& currVel = registry.get<Velocity>(*b);
-						BounceEnemy(transB.row4, currVel.velocity, colliderA);
-					}
-
-					//Bullet vs Tile
-					if (registry.all_of<Bullet>(*a) && registry.all_of<Tile>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*a);
-						Health& tileHealth = registry.get<Health>(*b);
-						tileHealth.hp--;
-						if (tileHealth.hp <= 0)
-						{
-							registry.emplace_or_replace<ToDestroy>(*b);
-						}
-					}
-					if (registry.all_of<Tile>(*a) && registry.all_of<Bullet>(*b))
-					{
-						registry.emplace_or_replace<ToDestroy>(*b);
-						Health& tileHealth = registry.get<Health>(*a);
-						tileHealth.hp--;
-						if (tileHealth.hp <= 0)
-						{
-							registry.emplace_or_replace<ToDestroy>(*a);
-						}
-					}
-
-					CollisionCheck_HoseEndvsEnemy(registry, *a, *b);
+					GOBBF fullObstacle;
+					fullObstacle.extent = colB.extent;
+					fullObstacle.center = colB.center;
+					fullObstacle.rotation = colB.rotation;
 
 
-					//Enemy vs Player
-					if (registry.all_of<Player>(*a) && registry.all_of<Enemy>(*b))
-					{
-						if (!registry.try_get<Invul>(*a))
-						{
-							Health& playerHealth = registry.get<Health>(*a);
-							playerHealth.hp--;
+					BounceEnemy(transEnemy.row4, vel, fullObstacle);
+				}
+			}
+		}
 
-							GAME::Invul playerInvul;
-							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
-							registry.emplace<GAME::Invul>((*a), playerInvul);
+		//Enemy vs Player
+		for (auto enemy : enemies) {
+			for (auto player : players) {
+				auto& colA = transformedColliders[enemy].collider;
+				auto& colB = transformedColliders[player].collider;
 
-						}
-					}
-					if (registry.all_of<Enemy>(*a) && registry.all_of<Player>(*b))
-					{
-						if (!registry.try_get<Invul>(*b))
-						{
-							Health& playerHealth = registry.get<Health>(*b);
-							playerHealth.hp--;
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
 
-							GAME::Invul playerInvul;
-							playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
-							registry.emplace<GAME::Invul>((*b), playerInvul);
-						}
-					}
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					if (!registry.try_get<Invul>(player)) {
+						auto& playerHealth = registry.get<Health>(player);
+						playerHealth.hp--;
 
-					//Cheese vs Player
-					if (registry.all_of<Player>(*a) && registry.all_of<Cheese>(*b))
-					{
-						// Add to player's score, if both have Score components
-						if (auto* playerScore = registry.try_get<Score>(*a)) {
-							if (auto* cheeseScore = registry.try_get<Score>(*b)) {
-								playerScore->value += cheeseScore->value;
-							}
-						}
-						registry.emplace_or_replace<ToDestroy>(*b);
-						std::cout << "Cheese collected!" << std::endl;
-
-					}
-					if (registry.all_of<Cheese>(*a) && registry.all_of<Player>(*b))
-					{
-						if (auto* playerScore = registry.try_get<Score>(*b)) {
-							if (auto* cheeseScore = registry.try_get<Score>(*a)) {
-								playerScore->value += cheeseScore->value;
-							}
-						}
-						registry.emplace_or_replace<ToDestroy>(*a);
-						std::cout << "Cheese collected!" << std::endl;
+						GAME::Invul invul;
+						invul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+						registry.emplace<GAME::Invul>(player, invul);
 					}
 				}
 			}
-
-
-			//Destroy objects with ToDestroy tag
-			auto destroyView = registry.view<ToDestroy>();
-			for (auto ent : destroyView)
-				registry.destroy(ent);
-
 		}
+
+		//Player vs Cheese
+		for (auto player : players) {
+			for (auto cheese : cheeses) {
+				auto& colA = transformedColliders[player].collider;
+				auto& colB = transformedColliders[cheese].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					if (auto* playerScore = registry.try_get<Score>(player)) {
+						if (auto* cheeseScore = registry.try_get<Score>(cheese)) {
+							playerScore->value += cheeseScore->value;
+						}
+					}
+					registry.emplace_or_replace<ToDestroy>(cheese);
+					std::cout << "Cheese collected!" << std::endl;
+				}
+			}
+		}
+
+		//HoseEnd vs Enemy
+		for (auto hose : hoseEnds) {
+			for (auto enemy : enemies) {
+				auto& colA = transformedColliders[hose].collider;
+				auto& colB = transformedColliders[enemy].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					CollisionCheck_HoseEndvsEnemy(registry, hose, enemy);
+				}
+			}
+		}
+
+		//Destroy objects with ToDestroy tag
+		auto destroyView = registry.view<ToDestroy>();
+		for (auto ent : destroyView)
+			registry.destroy(ent);
+
 	}
 
 	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
@@ -347,7 +319,6 @@ namespace GAME
 				normalized.z * enemySpeed,
 				0.0f
 			};
-
 		}
 	}
 
@@ -629,11 +600,13 @@ namespace GAME
 		registry.emplace<GAME::Velocity>(entity, newVelocity);
 	}
 
-	std::vector<std::vector<bool>> LoadLevelLayout(const std::string& filepath)
+	std::vector<std::vector<entt::entity>> LoadLevelLayout(const std::string& filepath, entt::registry& registry)
 	{
+		//Opens level txt file from passed filepath
 		std::fstream file(filepath);
-		std::vector<std::vector<bool>> layout;
+		std::vector<std::vector<entt::entity>> layout;
 
+		//Checks that file was successfully accessed
 		if (!file.is_open())
 		{
 			std::cout << "Failed to open layout file: " << filepath << std::endl;
@@ -642,25 +615,44 @@ namespace GAME
 
 		std::string line;
 
+		//Reads file one line at a time
 		while (std::getline(file, line))
 		{
-			std::vector<bool> row;
+			//Creates new row vector
+			std::vector<entt::entity> row;
+
+			//Parses each character in the current line
 			for (char entry : line)
 			{
+				//Creates a new entity and a pathNode component
+				auto node = registry.create();
+				PathNode pathNode;
+
+				//If current char is X, square contains a dirt tile and is unwalkable
 				if (entry == 'X')
-					row.push_back(true);
+					pathNode.isWalkable = false;
+
+				//If current char is 0, square has no dirt tile and is walkable
 				else if (entry == '0')
-					row.push_back(false);
+					pathNode.isWalkable = true;
+
+				//Either way emplaces the updated PathNode component and pushes to the current row vector
+				registry.emplace<PathNode>(node, pathNode);
+				row.push_back(node);
 			}
 
+			//Pushes the completed row to the layout vector
 			if (!row.empty())
 				layout.push_back(row);
 		}
 
+		file.close();
+
 		return layout;
+
 	}
 
-	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<bool>>& layout)
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<entt::entity>>& layout)
 	{
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
@@ -679,7 +671,9 @@ namespace GAME
 		{
 			for (int j = 0; j < cols; j++)
 			{
-				if (layout[i][j])
+				PathNode node = registry.get<PathNode>(layout[i][j]);
+
+				if (!node.isWalkable)
 				{
 					auto tile = registry.create();
 					GAME::InitializeGameEntity(registry, tile, "Tile");
@@ -702,6 +696,15 @@ namespace GAME
 			y -= spacing;
 			x = startX;
 		}
+
+		//Gets the NodeVector component from the GameManager and sets its nodeVector variable to the current layout vector
+		auto managerView = registry.view<NodeVector>();
+		for (auto& manager : managerView)
+		{
+			NodeVector& vec = registry.get<NodeVector>(manager);
+			vec.pathNodes = layout;
+		}
+
 	}
 
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
@@ -739,3 +742,154 @@ namespace GAME
 
 	}
 }
+
+// Check Collisions ** Deprecated **
+		//for (auto a = collisionView.begin(); a != collisionView.end(); a++)
+		//{
+
+		//	using namespace GW::MATH;
+
+		//	auto colliderA = registry.get<DRAW::MeshCollection>(*a).collider;
+		//	auto& transA = registry.get<Transform>(*a).objectTransform;
+
+		//	GVECTORF scaleVecA;
+		//	GMatrix::GetScaleF(transA, scaleVecA);
+		//	colliderA.extent.x *= scaleVecA.x;
+		//	colliderA.extent.y *= scaleVecA.y;
+		//	colliderA.extent.z *= scaleVecA.z;
+
+		//	GMatrix::VectorXMatrixF(transA, colliderA.center, colliderA.center);
+
+		//	GQUATERNIONF qA;
+		//	GQuaternion::SetByMatrixF(transA, qA);
+		//	GQuaternion::MultiplyQuaternionF(colliderA.rotation, qA, colliderA.rotation);
+
+
+
+		//	auto b = a;
+		//	for (b++; b != collisionView.end(); b++)
+		//	{
+		//		auto colliderB = registry.get<DRAW::MeshCollection>(*b).collider;
+		//		auto& transB = registry.get<Transform>(*b).objectTransform;
+
+		//		GVECTORF scaleVecB;
+		//		GMatrix::GetScaleF(transB, scaleVecB);
+		//		colliderB.extent.x *= scaleVecB.x;
+		//		colliderB.extent.y *= scaleVecB.y;
+		//		colliderB.extent.z *= scaleVecB.z;
+
+		//		GMatrix::VectorXMatrixF(transB, colliderB.center, colliderB.center);
+
+		//		GQUATERNIONF qB;
+		//		GQuaternion::SetByMatrixF(transB, qB);
+		//		GQuaternion::MultiplyQuaternionF(colliderB.rotation, qB, colliderB.rotation);
+
+		//		GCollision::GCollisionCheck result;
+		//		GCollision::TestOBBToOBBF(colliderA, colliderB, result);
+
+		//		if (result == GCollision::GCollisionCheck::COLLISION)
+		//		{
+		//			//collision has occurred
+
+		//			//Bullet vs Wall
+		//			if (registry.all_of<Bullet>(*a) && registry.all_of<Obstacle>(*b))
+		//			{
+		//				registry.emplace_or_replace<ToDestroy>(*a);
+		//			}
+		//			if (registry.all_of<Obstacle>(*a) && registry.all_of<Bullet>(*b))
+		//			{
+		//				registry.emplace_or_replace<ToDestroy>(*b);
+		//			}
+
+		//			//Enemy vs wall
+		//			if (registry.all_of<Enemy>(*a) && registry.all_of<Obstacle>(*b))
+		//			{
+		//				Velocity& currVel = registry.get<Velocity>(*a);
+		//				BounceEnemy(transA.row4, currVel.velocity, colliderB);
+
+		//			}
+		//			if (registry.all_of<Obstacle>(*a) && registry.all_of<Enemy>(*b))
+		//			{
+		//				Velocity& currVel = registry.get<Velocity>(*b);
+		//				BounceEnemy(transB.row4, currVel.velocity, colliderA);
+		//			}
+
+		//			//Bullet vs Tile
+		//			if (registry.all_of<Bullet>(*a) && registry.all_of<Tile>(*b))
+		//			{
+		//				registry.emplace_or_replace<ToDestroy>(*a);
+		//				Health& tileHealth = registry.get<Health>(*b);
+		//				tileHealth.hp--;
+		//				if (tileHealth.hp <= 0)
+		//				{
+		//					registry.emplace_or_replace<ToDestroy>(*b);
+		//				}
+		//			}
+		//			if (registry.all_of<Tile>(*a) && registry.all_of<Bullet>(*b))
+		//			{
+		//				registry.emplace_or_replace<ToDestroy>(*b);
+		//				Health& tileHealth = registry.get<Health>(*a);
+		//				tileHealth.hp--;
+		//				if (tileHealth.hp <= 0)
+		//				{
+		//					registry.emplace_or_replace<ToDestroy>(*a);
+		//				}
+		//			}
+
+		//			CollisionCheck_HoseEndvsEnemy(registry, *a, *b);
+
+
+		//			//Enemy vs Player
+		//			if (registry.all_of<Player>(*a) && registry.all_of<Enemy>(*b))
+		//			{
+		//				if (!registry.try_get<Invul>(*a))
+		//				{
+		//					Health& playerHealth = registry.get<Health>(*a);
+		//					playerHealth.hp--;
+
+		//					GAME::Invul playerInvul;
+		//					playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+		//					registry.emplace<GAME::Invul>((*a), playerInvul);
+
+		//				}
+		//			}
+		//			if (registry.all_of<Enemy>(*a) && registry.all_of<Player>(*b))
+		//			{
+		//				if (!registry.try_get<Invul>(*b))
+		//				{
+		//					Health& playerHealth = registry.get<Health>(*b);
+		//					playerHealth.hp--;
+
+		//					GAME::Invul playerInvul;
+		//					playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+		//					registry.emplace<GAME::Invul>((*b), playerInvul);
+		//				}
+		//			}
+
+		//			//Cheese vs Player
+		//			if (registry.all_of<Player>(*a) && registry.all_of<Cheese>(*b))
+		//			{
+		//				// Add to player's score, if both have Score components
+		//				if (auto* playerScore = registry.try_get<Score>(*a)) {
+		//					if (auto* cheeseScore = registry.try_get<Score>(*b)) {
+		//						playerScore->value += cheeseScore->value;
+		//					}
+		//				}
+		//				registry.emplace_or_replace<ToDestroy>(*b);
+		//				std::cout << "Cheese collected!" << std::endl;
+
+		//			}
+		//			if (registry.all_of<Cheese>(*a) && registry.all_of<Player>(*b))
+		//			{
+		//				if (auto* playerScore = registry.try_get<Score>(*b)) {
+		//					if (auto* cheeseScore = registry.try_get<Score>(*a)) {
+		//						playerScore->value += cheeseScore->value;
+		//					}
+		//				}
+		//				registry.emplace_or_replace<ToDestroy>(*a);
+		//				std::cout << "Cheese collected!" << std::endl;
+		//			}
+		//		}
+		//	}
+
+		//}

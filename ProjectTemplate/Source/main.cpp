@@ -105,7 +105,7 @@ void GraphicsBehavior(entt::registry& registry)
 
 	// Create a camera and emplace it
 	GW::MATH::GMATRIXF initialCamera;
-	GW::MATH::GVECTORF translate = { 0.0f,  45.0f, -0.01f };//45.0f, -5.0f };
+	GW::MATH::GVECTORF translate = { 0.0f,  47.0f, -0.01f };//45.0f, -5.0f };
 	GW::MATH::GVECTORF lookat = { 0.0f, 0.0f, 0.0f };
 	GW::MATH::GVECTORF up = { 0.0f, 1.0f, 0.0f };
 	GW::MATH::GMatrix::TranslateGlobalF(initialCamera, translate, initialCamera);
@@ -171,13 +171,14 @@ void GameplayBehavior(entt::registry& registry)
 	enemyShatter2.shatterScale = (*config).at("Enemy2").at("shatterScale").as<float>();
 	registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
 
-	//Loading the Level
-	std::vector<std::vector<bool>> Level1Layout = GAME::LoadLevelLayout("../Levels/Level1.txt");
-	GAME::InitializeFromLayout(registry, Level1Layout);
-
 	//Initialize Game Manager
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);
+	registry.emplace<GAME::NodeVector>(gameManager);
+
+	//Loading the Level
+	std::vector<std::vector<entt::entity>> Level1Layout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
+	GAME::InitializeFromLayout(registry, Level1Layout);
 
 	//Prints initial score to console
 	GAME::AddScoreAndPrint(registry, 0);
