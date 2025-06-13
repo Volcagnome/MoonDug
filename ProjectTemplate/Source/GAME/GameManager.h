@@ -17,7 +17,20 @@ namespace GAME
 	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b);
 	void AddScoreAndPrint(entt::registry& registry, int points);
 	void KillEnemy(entt::registry& registry, entt::entity& enemy);
+
+	// If you moved cheese spawn to a helper, declare it here so GameManager.cpp can use it:
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned);
+	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
+	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);
+	bool ValidateNeighbor(int neighborRow, int neighborCol, int rows, int cols);
+	PathNode* CoordinatesToPathNode(entt::registry& registry, Coordinates coords);
+	GVECTORF CoordinatesToWorldPosition(entt::registry& registry, int row, int col);
+	PathNode* GetPlayerNode(entt::registry& registry);
+	std::vector<PathNode*>GetPathToPlayer(entt::registry& registry, entt::entity enemy);
+	void Update_EnemyPaths(entt::registry& registry, double deltaTime);
+	void Update_EnemyVelocity(entt::registry& registry);
+	void UpdateNodeWalkable(entt::registry& registry, Coordinates coords);
 }
 	
 

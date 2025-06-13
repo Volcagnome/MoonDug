@@ -8,7 +8,7 @@ namespace GAME
 	///*** Tags ***///
 	struct Bullet {};
 	struct Collidable {};
-	struct Tile {};
+	struct Tile { int points; };
 	struct Obstacle {};
 	struct ToDestroy {};
 	struct GameOver {};
@@ -19,13 +19,13 @@ namespace GAME
 	struct Cheese {}; // Add this tag for Cheese entities
 
 	///*** Components ***///
-	struct Player { int score; float attackCooldown; float speed; };
+	struct Player {float attackCooldown; float speed; };
 	struct Enemy { int enemyType = 0; int killPoints = 0; };
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
-	struct Score { int value; }; // Add this to track score
+	struct Score { int value = 0; }; // Add this to track score
 	struct Invul { float cooldown; };
-	struct Velocity { GW::MATH::GVECTORF velocity;};
+	struct Velocity { GW::MATH::GVECTORF velocity; float enemySpeed; };
 	struct Health { int hp;};
 	struct TransformedCollider {
 		GW::MATH::GOBBF collider;
@@ -53,18 +53,27 @@ namespace GAME
 	//Pathfinding
 	struct Coordinates
 	{
-		float x;
-		float y;
+		int column = 0;
+		int row =0;
 	};
 	struct PathNode
 	{
-		float x = 0, y = 0;
-		std::vector<entt::entity> neighbors;
+		float column = 0, row = 0;
+		std::vector<PathNode*> neighbors;
 		bool isWalkable;
+		GW::MATH::GVECTORF position = { 0,0,0,1.0 };
 	};
+	struct Path 
+	{ 
+		std::vector<PathNode*> path; 
+		GW::MATH::GVECTORF currentDest; 
+		float arrivalThreshold; 
+	};
+	struct PathfindingCooldown { float currentCooldown; float maxCooldown; };
 	struct NodeVector
 	{
-		std::vector < std::vector<entt::entity>> pathNodes;
+		std::vector <std::vector<PathNode*>> pathNodes;
+		float tileSpacing;
 	};
 
 
@@ -75,17 +84,6 @@ namespace GAME
 		int shatterAmount;
 		float shatterScale;
 	};
-	
-	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
-	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
-	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
-	void InitializeEnemy(entt::registry& registry, entt::entity& enemy);
-
-	// If you moved cheese spawn to a helper, declare it here so GameManager.cpp can use it:
-	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned);
-
-	std::vector<std::vector<entt::entity>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
-	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<entt::entity>>& layout);
 
 }// namespace GAME
 #endif // !GAME_COMPONENTS_H_

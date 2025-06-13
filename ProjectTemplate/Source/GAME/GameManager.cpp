@@ -75,7 +75,13 @@ namespace GAME
 		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
 		// After incrementing enemiesKilled, call:
-		//SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+
+		//Update Enemy Pathfinding
+		Update_EnemyPaths(registry, deltaTime);
+
+		//Update Enemy Velocity
+		Update_EnemyVelocity(registry);
 
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
@@ -203,6 +209,9 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
+					
+					//Collision occurred, do stuff here
+					
 					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
 					auto& transObstacle = registry.get<Transform>(obstacle).objectTransform;
 					auto& vel = registry.get<Velocity>(enemy).velocity;
@@ -228,6 +237,9 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
+
+					//Collision occurred, do stuff here
+
 					if (!registry.try_get<Invul>(player)) {
 						auto& playerHealth = registry.get<Health>(player);
 						playerHealth.hp--;
@@ -251,6 +263,11 @@ namespace GAME
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
 					registry.emplace_or_replace<ToDestroy>(tile);
+
+					Tile tileComp = registry.get<Tile>(tile);
+					AddScoreAndPrint(registry, tileComp.points);
+					Coordinates tileCoords = registry.get<Coordinates>(tile);
+					UpdateNodeWalkable(registry, tileCoords);
 				}
 			}
 		}
@@ -265,6 +282,9 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
+
+					//Collision occurred, do stuff here
+
 					if (auto* playerScore = registry.try_get<Score>(player)) {
 						if (auto* cheeseScore = registry.try_get<Score>(cheese)) {
 							playerScore->value += cheeseScore->value;
@@ -286,6 +306,9 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
+
+					//Collision occurred, do stuff here
+
 					CollisionCheck_HoseEndvsEnemy(registry, hose, enemy);
 				}
 			}
@@ -455,10 +478,10 @@ namespace GAME
 		auto playerView = registry.view<Score>();
 		for (auto player : playerView)
 		{
-			Player& playerComp = registry.get<Player>(player);
-			playerComp.score += points;
+			Score& playerComp = registry.get<Score>(player);
+			playerComp.value += points;
 
-			std::cout << "Score: " << playerComp.score << std::endl;
+			std::cout << "Score: " << playerComp.value << std::endl;
 		}
 
 	}
@@ -605,22 +628,31 @@ namespace GAME
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
 		//Velocity
-		GAME::Velocity enemyVelocity;
-		float enemySpeed = (*config).at("Enemy1").at("speed").as<float>();
-		GW::MATH::GVECTORF direction = UTIL::GetRandomVelocityVector();
-		enemyVelocity = { direction.x * enemySpeed, direction.y * enemySpeed, direction.z * enemySpeed, 1 };
-		registry.emplace<GAME::Velocity>(enemy, enemyVelocity);
+		Velocity enemyVelocity;
+		enemyVelocity.enemySpeed = (*config).at("Enemy1").at("speed").as<float>();
+		//GW::MATH::GVECTORF direction = UTIL::GetRandomVelocityVector();
+		//enemyVelocity = { direction.x * enemySpeed, direction.y * enemySpeed, direction.z * enemySpeed, 1 };
+		registry.emplace<Velocity>(enemy, enemyVelocity);
 
 		//Health
-		GAME::Health enemyHealth;
+		Health enemyHealth;
 		enemyHealth.hp = (*config).at("Enemy1").at("hitpoints").as<int>();
-		registry.emplace<GAME::Health>(enemy, enemyHealth);
+		registry.emplace<Health>(enemy, enemyHealth);
 
 		//Inflation
-		GAME::Inflation infl;
-		infl.deflationCooldown = (*config).at("EnemyInflation").at("deflateCooldown").as<int>();
-		infl.maxInflation = (*config).at("EnemyInflation").at("maxInflationLevel").as<int>();
-		registry.emplace<GAME::Inflation>(enemy, infl);
+		Inflation infl;
+		infl.deflationCooldown = (*config).at("CommonEnemyStats").at("deflateCooldown").as<int>();
+		infl.maxInflation = (*config).at("CommonEnemyStats").at("maxInflationLevel").as<int>();
+		registry.emplace<Inflation>(enemy, infl);
+
+		//Pathfinding
+		PathfindingCooldown pathCoolComp;
+		pathCoolComp.maxCooldown = (*config).at("CommonEnemyStats").at("pathfindingCooldown").as<float>();
+		Path pathComp;
+		pathComp.arrivalThreshold = (*config).at("CommonEnemyStats").at("arrivalThreshold").as<float>();
+		registry.emplace<PathfindingCooldown>(enemy, pathCoolComp);
+		registry.emplace<Path>(enemy, pathComp);
+
 	}
 
 	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName)
@@ -634,11 +666,11 @@ namespace GAME
 		registry.emplace<GAME::Velocity>(entity, newVelocity);
 	}
 
-	std::vector<std::vector<entt::entity>> LoadLevelLayout(const std::string& filepath, entt::registry& registry)
+	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry)
 	{
 		//Opens level txt file from passed filepath
 		std::fstream file(filepath);
-		std::vector<std::vector<entt::entity>> layout;
+		std::vector<std::vector<PathNode*>> layout;
 
 		//Checks that file was successfully accessed
 		if (!file.is_open())
@@ -653,26 +685,26 @@ namespace GAME
 		while (std::getline(file, line))
 		{
 			//Creates new row vector
-			std::vector<entt::entity> row;
+			std::vector<PathNode*> row;
 
 			//Parses each character in the current line
 			for (char entry : line)
 			{
-				//Creates a new entity and a pathNode component
-				auto node = registry.create();
-				PathNode pathNode;
+				//Creates a new pathNode struct
+				PathNode* pathNode = new PathNode;
 
 				//If current char is X, square contains a dirt tile and is unwalkable
 				if (entry == 'X')
-					pathNode.isWalkable = false;
+					pathNode->isWalkable = false;
 
 				//If current char is 0, square has no dirt tile and is walkable
 				else if (entry == '0')
-					pathNode.isWalkable = true;
+					pathNode->isWalkable = true;
 
-				//Either way emplaces the updated PathNode component and pushes to the current row vector
-				registry.emplace<PathNode>(node, pathNode);
-				row.push_back(node);
+				//Either way pushes to the PathNode the current row vector
+
+				if(entry != ' ')
+					row.push_back(pathNode);
 			}
 
 			//Pushes the completed row to the layout vector
@@ -686,14 +718,315 @@ namespace GAME
 
 	}
 
-	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<entt::entity>>& layout)
+	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing)
+	{
+		if (layout.empty())
+			return;
+
+		int rows = layout.size();
+		int cols = layout[0].size();
+
+		//Initializes grid coordinates and world position for each node
+		for (int r = 0; r < rows; r++)
+		{
+			for (int c = 0; c < cols; c++)
+			{
+				PathNode* currNode = layout[r][c];
+
+				currNode->column = c;
+				currNode->row = r;
+				currNode->position = CoordinatesToWorldPosition(registry, r, c);
+			}
+		}
+
+		//Get node neighbors
+		for (int r = 0; r < rows; r++)
+		{
+			for (int c = 0; c < cols; c++)
+			{
+				PathNode* currNode = layout[r][c];
+				int neighborRow;
+				int neighborCol;
+
+				//Top Neighbor
+				neighborRow = currNode->row - 1;
+				neighborCol = currNode->column;
+				if (ValidateNeighbor(neighborCol, neighborRow, cols, rows))
+					currNode->neighbors.push_back(layout[neighborRow][neighborCol]);
+				//
+				//Right neighbor
+				neighborRow = currNode->row;
+				neighborCol = currNode->column +1;
+				if (ValidateNeighbor(neighborCol, neighborRow, cols, rows))
+					currNode->neighbors.push_back(layout[neighborRow][neighborCol]);
+
+				//Bottom neighbor
+				neighborRow = currNode->row +1;
+				neighborCol = currNode->column;
+				if (ValidateNeighbor(neighborCol, neighborRow, cols, rows))
+					currNode->neighbors.push_back(layout[neighborRow][neighborCol]);
+
+				//Left neighbor
+				neighborRow = currNode->row;
+				neighborCol = currNode->column - 1;
+				if (ValidateNeighbor(neighborCol, neighborRow, cols, rows))
+					currNode->neighbors.push_back(layout[neighborRow][neighborCol]);
+			}
+		}
+	}
+
+	//Checks if neighbor's coordinates are valid (within the grid)
+	bool ValidateNeighbor(int neighborRow, int neighborCol, int rows, int cols)
+	{
+		return (neighborRow >= 0 && neighborRow < rows && neighborCol >= 0 && neighborCol < cols);
+	}
+
+	//Returns the NodeVector component holding the vector of PathNodes
+	NodeVector* GetNodeVector(entt::registry& registry)
+	{
+		auto nodeVectorView = registry.view<NodeVector>();
+		for (auto entity : nodeVectorView)
+		{
+			return &registry.get<NodeVector>(entity);
+		}
+		return nullptr;
+	}
+
+	//Converts a node's grid coordinates to a world position
+	GVECTORF CoordinatesToWorldPosition(entt::registry& registry, int row, int column)
+	{
+		GVECTORF worldPos = { 0, 0, 0, 1 };
+
+		NodeVector* nodeVector = GetNodeVector(registry);
+
+		if (nodeVector->pathNodes.empty())
+			return worldPos;
+		
+		int rows = nodeVector->pathNodes.size();
+		int cols = nodeVector->pathNodes[0].size();
+		float spacing = nodeVector->tileSpacing;
+
+
+		float startX = -((cols - 1) / 2.0f) * spacing;
+		float startY = ((rows - 2) / 2.0f) * spacing;
+
+		worldPos.x = startX + column * spacing;
+		worldPos.z = startY - row * spacing;
+
+		return worldPos;
+	}
+
+	//Converts a world position to the nearest grid coordinate
+	Coordinates WorldPosToCoordinates(entt::registry& registry, GVECTORF worldPos)
+	{
+		Coordinates gridCoords = { 0, 0 };
+
+		NodeVector* layoutComp = GetNodeVector(registry);
+		float spacing = layoutComp->tileSpacing;
+
+
+
+		if (layoutComp->pathNodes.empty())
+			return gridCoords;
+
+		int rows = layoutComp->pathNodes.size();
+		int cols = layoutComp->pathNodes[0].size();
+
+		float startX = -((cols - 1) / 2.0f) * spacing;
+		float startY = ((rows - 2) / 2.0f) * spacing;
+
+		// Calculate column (x) and row (y) based on spacing
+		int x = std::round((worldPos.x - startX) / spacing);
+		int y = std::round((startY - worldPos.z) / spacing);
+
+		// Validate bounds
+		if (x >= 0 && x < cols && y >= 0 && y < rows)
+		{
+			gridCoords.column = x;
+			gridCoords.row = y;
+		}
+
+		return gridCoords;
+	}
+
+	//Returns the closest node to the player
+	PathNode* GetPlayerNode(entt::registry& registry)
+	{
+		Transform playerTrans;
+		auto playerView = registry.view<Player, Transform>();
+		for (auto player : playerView)
+			playerTrans = registry.get<Transform>(player);
+
+		GVECTORF playerPos = playerTrans.objectTransform.row4;
+		Coordinates playerCoords = WorldPosToCoordinates(registry, playerPos);
+
+		return CoordinatesToPathNode(registry, playerCoords);
+	}
+
+	//Returns the PathNode at the given coordinates
+	PathNode* CoordinatesToPathNode(entt::registry& registry, Coordinates coords)
+	{
+		NodeVector* vec = GetNodeVector(registry);
+
+		return vec->pathNodes[coords.row][coords.column];
+	}
+
+	//Plots a path to the given node
+	std::vector<PathNode*>GetPathToNode(entt::registry& registry, PathNode* destination, entt::entity enemy)
+	{
+		Transform enemyTrans = registry.get<Transform>(enemy);
+
+		Coordinates enemyCoords = WorldPosToCoordinates(registry, enemyTrans.objectTransform.row4);
+		PathNode* enemyNode = CoordinatesToPathNode(registry, enemyCoords);
+
+		std::queue<PathNode*> frontier;						//queue of nodes to check for walkable neighbors
+		std::unordered_map<PathNode*, PathNode*> cameFrom;  //tracks accumulated path
+		std::unordered_set<PathNode*> visited;				//tracks nodes already visited
+
+		//Starts at enemy's current node
+		frontier.push(enemyNode);
+		visited.insert(enemyNode);
+
+		while (!frontier.empty())
+		{
+			//Gets first node in queue
+			PathNode* current = frontier.front();
+			frontier.pop();
+
+			//Checks if node is the destination node, if so we have arrived and exits loop
+			if (current == destination)
+				break;
+
+			
+			for (PathNode* neighbor : current->neighbors)
+			{
+				//If we have not arrived, checks each neighbor, if we have already visited or neighbor is not walkable, skips. 
+				if (!neighbor->isWalkable || visited.find(neighbor) != visited.end())
+					continue;
+
+				//otherwise adds neighbor to queue, marks as visited and records node that led to that neighbor
+				frontier.push(neighbor);
+				visited.insert(neighbor);
+				cameFrom[neighbor] = current;
+			}
+		}
+
+		std::vector<PathNode*> path;
+
+		//If the destination is not in the cameFrom map, there is no path to the destination. Returns an empty path vector.
+		if (cameFrom.find(destination) == cameFrom.end()) {
+			return path;
+		}
+
+		PathNode* current = destination;
+
+		//Starts at destination node and backtracks through the cameFrom map, adding nodes to the path vector until 
+		// the enemy's starting node is reached.
+		while (current != enemyNode)
+		{
+			path.push_back(current);
+			current = cameFrom[current];
+		}
+
+		//reverses the order of the nodes in the vector so it starts at the enemy's node and returns the path
+		std::reverse(path.begin(), path.end());
+
+		return path;
+
+	}
+
+	void Update_EnemyPaths(entt::registry& registry, double deltaTime)
+	{
+		//Gets all enemies with a Path and Inflation component
+		auto enemyView = registry.view<Path, Inflation>();
+		for (auto enemy : enemyView)
+		{
+			//If enemy is currentlly inflated, skips pathfinding
+			Inflation infl = registry.get<Inflation>(enemy);
+			if (infl.inflationLevel > 0)
+				continue;
+
+			Path& pathComp = registry.get<Path>(enemy);
+
+			//Attempts to find a path to the player
+			pathComp.path = GetPathToNode(registry, GetPlayerNode(registry), enemy);
+
+			
+			//If not empty, sets current destination to the world position of the first node of the path vector
+			if (!pathComp.path.empty())
+				pathComp.currentDest = pathComp.path[0]->position;
+		}
+	}
+
+
+
+	void Update_EnemyVelocity(entt::registry& registry)
+	{
+		auto enemyView = registry.view<Path, Velocity, Transform>();
+		for (auto enemy : enemyView)
+		{
+			auto& trans = registry.get<Transform>(enemy);
+			auto& vel = registry.get<Velocity>(enemy);
+			auto& pathComp = registry.get<Path>(enemy);
+
+			GVECTORF enemyPos = trans.objectTransform.row4;
+
+			//If no path, enemy stays put
+			if (pathComp.path.empty())
+			{
+				vel.velocity = { 0, 0, 0, 0 };
+				continue;
+			}
+			else
+			{
+				//Gets direction from the enemy's position to the current destination
+				GVECTORF pathDir;
+				pathDir.x = pathComp.currentDest.x - enemyPos.x;
+				pathDir.z = pathComp.currentDest.z - enemyPos.z;
+				pathDir.y = pathDir.w = 0;
+
+				//Gets distatnce to destination
+				float magnitude = std::sqrt(pathDir.x * pathDir.x + pathDir.z * pathDir.z);
+
+				//If the distance is greater than the configured arrival threshold, sets enemy's velocity in that direction
+				if (magnitude > pathComp.arrivalThreshold)
+				{
+					pathDir.x /= magnitude;
+					pathDir.z /= magnitude;
+
+					vel.velocity.x = pathDir.x * vel.enemySpeed;
+					vel.velocity.z = pathDir.z * vel.enemySpeed;
+				}//otherwise, we have arrived
+				else if (!pathComp.path.empty())
+				{
+					//removes first node in the path vector
+					pathComp.path.erase(pathComp.path.begin());
+
+					//If there are more nodes on the list, sets the current destination to the next node
+					if (!pathComp.path.empty())
+						pathComp.currentDest = pathComp.path[0]->position;
+				}
+			}
+		}
+	}
+
+	//Updates the isWalkable bool of a node after destroying a dirt tile
+	void UpdateNodeWalkable(entt::registry& registry, Coordinates coords)
+	{
+
+		NodeVector* vec = GetNodeVector(registry);
+
+		vec->pathNodes[coords.row][coords.column]->isWalkable = true;
+		
+	}
+
+	//Initializes dirt tiles on screen according to layout read in from level txt file
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing)
 	{
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
 		int rows = layout.size();
 		int cols = layout[0].size();
-
-		float spacing = 5.0f;
 
 		float startX = -((cols - 1) / 2.0f) * spacing;
 		float startY = ((rows - 2) / 2.0f) * spacing;
@@ -705,24 +1038,27 @@ namespace GAME
 		{
 			for (int j = 0; j < cols; j++)
 			{
-				PathNode node = registry.get<PathNode>(layout[i][j]);
+				PathNode* node = layout[i][j];
 
-				if (!node.isWalkable)
+				if (!node->isWalkable)
 				{
 					auto tile = registry.create();
 					GAME::InitializeGameEntity(registry, tile, "Tile");
-					registry.emplace<GAME::Tile>(tile);
+					Tile tileComp;
+					tileComp.points = (*config).at("Tile").at("points").as<int>();
+					registry.emplace<GAME::Tile>(tile,tileComp);
 
 					GAME::Health dirtGridHealth;
 					dirtGridHealth.hp = (*config).at("Tile").at("hitpoints").as<int>();
 					registry.emplace<GAME::Health>(tile, dirtGridHealth);
 
 					GAME::Coordinates coords;
-					coords.x = x;
-					coords.y = y;
+					coords.column = j;
+					coords.row = i;
+					registry.emplace<Coordinates>(tile, coords);
 					GAME::Transform& trans = registry.get<GAME::Transform>(tile);
-					trans.objectTransform.row4.x = coords.x;
-					trans.objectTransform.row4.z = coords.y;
+					trans.objectTransform.row4.x = x;
+					trans.objectTransform.row4.z = y;
 				}
 				x += spacing;
 			}
@@ -731,12 +1067,10 @@ namespace GAME
 		}
 
 		//Gets the NodeVector component from the GameManager and sets its nodeVector variable to the current layout vector
-		auto managerView = registry.view<NodeVector>();
-		for (auto& manager : managerView)
-		{
-			NodeVector& vec = registry.get<NodeVector>(manager);
-			vec.pathNodes = layout;
-		}
+
+		NodeVector* vec = GetNodeVector(registry);
+		vec->pathNodes = layout;
+		
 	}
 
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)

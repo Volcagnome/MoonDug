@@ -140,6 +140,7 @@ void GameplayBehavior(entt::registry& registry)
 	playerHose.maxLength = (*config).at("HoseSeg").at("maxLength").as<int>();
 	playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
 	registry.emplace<GAME::HoseWeapon>(player, playerHose);
+	registry.emplace<GAME::Score>(player);
 
 	//Initialize Enemy
 	auto enemy = registry.create();
@@ -172,13 +173,17 @@ void GameplayBehavior(entt::registry& registry)
 	registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
 
 	//Initialize Game Manager
+	float tileSpacing = 5.0f;
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);
-	registry.emplace<GAME::NodeVector>(gameManager);
+	GAME::NodeVector nodeVec;
+	nodeVec.tileSpacing = tileSpacing;
+	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
 
 	//Loading the Level
-	std::vector<std::vector<entt::entity>> Level1Layout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
-	GAME::InitializeFromLayout(registry, Level1Layout);
+	std::vector<std::vector<GAME::PathNode*>> Level1Layout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
+	GAME::InitializeFromLayout(registry, Level1Layout, tileSpacing);
+	GAME::InitializeNodes(registry, Level1Layout, tileSpacing);
 
 	//Prints initial score to console
 	GAME::AddScoreAndPrint(registry, 0);
@@ -228,4 +233,20 @@ void MainLoopBehavior(entt::registry& registry)
 				
 		}
 	} while (winView.size() != closedCount); // exit when all windows are closed
+
+
+	auto& nodeVecView = registry.view<GAME::NodeVector>();
+	for (auto nodeVec : nodeVecView)
+	{
+		GAME::NodeVector& vec = registry.get<GAME::NodeVector>(nodeVec);
+
+		for (auto& nodeVector : vec.pathNodes)
+		{
+			for (auto& node : nodeVector)
+				delete node;
+
+			nodeVector.clear();
+		}
+		vec.pathNodes.clear();
+	}
 }
