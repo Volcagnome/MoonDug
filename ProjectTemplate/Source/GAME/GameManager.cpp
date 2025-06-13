@@ -75,7 +75,7 @@ namespace GAME
 		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
 		// After incrementing enemiesKilled, call:
-		//SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
 
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
@@ -133,13 +133,9 @@ namespace GAME
 			}
 		}
 
-
-
-
 		//Update collisions
 
 		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
-
 
 		std::unordered_map<entt::entity, TransformedCollider> transformedColliders;
 
@@ -585,9 +581,7 @@ namespace GAME
 		infl.deflationCooldown = (*config).at("EnemyInflation").at("deflateCooldown").as<int>();
 		infl.maxInflation = (*config).at("EnemyInflation").at("maxInflationLevel").as<int>();
 		registry.emplace<GAME::Inflation>(enemy, infl);
-
 	}
-
 
 	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName)
 	{
@@ -704,7 +698,6 @@ namespace GAME
 			NodeVector& vec = registry.get<NodeVector>(manager);
 			vec.pathNodes = layout;
 		}
-
 	}
 
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
