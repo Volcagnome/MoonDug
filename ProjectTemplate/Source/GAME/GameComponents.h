@@ -21,7 +21,7 @@ namespace GAME
 
 	///*** Components ***///
 	struct Player {float attackCooldown; float speed; };
-	struct Enemy { int enemyType = 0; int killPoints = 0;};
+	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; };
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
 	struct Score { int value = 0; }; // Add this to track score
@@ -82,7 +82,13 @@ namespace GAME
 		std::vector <std::vector<PathNode*>> pathNodes;
 		float tileSpacing;
 	};
-	struct Patrol { PathNode* patrolDestination = nullptr; enum Direction { Up = 1, Down = -1, Left = -2, Right = 2 }; Direction patrolDirection; float currentCooldown=0;  };
+	struct Patrol 
+	{ 
+		PathNode* patrolDestination = nullptr; 
+		enum Direction { Up = 1, Down = -1, Left = -2, Right = 2 };
+		Direction patrolDirection; 
+		float currentCooldown=0; 
+	};
 
 
 	//***Deprecated***
