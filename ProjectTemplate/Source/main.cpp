@@ -180,10 +180,16 @@ void GameplayBehavior(entt::registry& registry)
 	nodeVec.tileSpacing = tileSpacing;
 	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
 
-	//Loading the Level
-	std::vector<std::vector<GAME::PathNode*>> Level1Layout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
-	GAME::InitializeFromLayout(registry, Level1Layout, tileSpacing);
-	GAME::InitializeNodes(registry, Level1Layout, tileSpacing);
+	//Loading the Level temp setup for proper testing.
+	std::vector<std::vector<GAME::PathNode*>> Level2Layout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
+	GAME::InitializeFromLayout(registry, Level2Layout, tileSpacing);
+	GAME::InitializeNodes(registry, Level2Layout, tileSpacing);
+	GAME::Transform& Enemy1trans = registry.get<GAME::Transform>(enemy);
+	Enemy1trans.objectTransform.row4.x = -25;
+	Enemy1trans.objectTransform.row4.z = 15;
+	GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
+	Enemy2trans.objectTransform.row4.x = -30;
+	Enemy2trans.objectTransform.row4.z = -22;
 
 	//Prints initial score to console
 	GAME::AddScoreAndPrint(registry, 0);

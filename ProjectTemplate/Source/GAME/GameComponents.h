@@ -32,6 +32,12 @@ namespace GAME
 		GW::MATH::GMATRIXF worldTransform; 
 	};
 	
+	//entity LifeTime used for despawning after a set time
+	struct Lifetime
+	{
+		float timeLeft; //this will be in seconds
+	};
+
 	//Inflation/Deflation
 	struct Deflate { float cooldown; };
 	struct HoseWeapon

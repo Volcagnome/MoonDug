@@ -20,6 +20,7 @@ namespace GAME
 
 	// If you moved cheese spawn to a helper, declare it here so GameManager.cpp can use it:
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned);
+	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime);
 	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
 	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
 	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);

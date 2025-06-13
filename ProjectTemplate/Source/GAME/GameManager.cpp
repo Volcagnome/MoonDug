@@ -314,6 +314,10 @@ namespace GAME
 			}
 		}
 
+		//this should despawn everything that has a Lifetime component automatically when their lifetime hits 0
+		UpdateLifetimeSystem(registry, deltaTime); 
+
+
 		//Destroy objects with ToDestroy tag
 		auto destroyView = registry.view<ToDestroy>();
 		for (auto ent : destroyView)
@@ -1098,7 +1102,23 @@ namespace GAME
 
 			registry.emplace<GAME::Cheese>(cheese);
 			registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // 300 points!
+			registry.emplace<Lifetime>(cheese, Lifetime{ 3.0f });
 			cheeseSpawned = true;
+		}
+	}
+
+	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime)
+	{
+		auto view = registry.view<Lifetime>();
+		for (auto entity : view)
+		{
+			auto& lifetime = view.get<Lifetime>(entity);
+			lifetime.timeLeft -= deltaTime;
+
+			if (lifetime.timeLeft <= 0.0f)
+			{
+				registry.emplace_or_replace<ToDestroy>(entity);
+			}
 		}
 	}
 

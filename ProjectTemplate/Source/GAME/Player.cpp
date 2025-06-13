@@ -154,6 +154,11 @@ namespace GAME
 			deltaZ = W_KeyState - S_KeyState;
 			deltaX = D_KeyState - A_KeyState;
 
+			if (deltaZ != 0)
+				deltaX = 0;
+			else if (deltaX != 0)
+				deltaZ = 0;
+
 			//Get movement vector magnitude
 			float magnitude = sqrt(deltaX * deltaX + deltaZ * deltaZ);
 
