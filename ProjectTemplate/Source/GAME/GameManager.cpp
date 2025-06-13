@@ -75,7 +75,7 @@ namespace GAME
 		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
 		// After incrementing enemiesKilled, call:
-		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+		//SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
 
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
@@ -167,6 +167,31 @@ namespace GAME
 		auto cheeses = registry.view<Cheese, Collidable>();
 		auto hoseEnds = registry.view<HoseEnd, Collidable>();
 
+		//Enemy vs Tile
+		for (auto enemy : enemies) {
+			for (auto tile : tiles) {
+
+				auto& colA = transformedColliders[enemy].collider;
+				auto& colB = transformedColliders[tile].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
+					auto& transObstacle = registry.get<Transform>(tile).objectTransform;
+					auto& vel = registry.get<Velocity>(enemy).velocity;
+
+					GOBBF fullObstacle;
+					fullObstacle.extent = colB.extent;
+					fullObstacle.center = colB.center;
+					fullObstacle.rotation = colB.rotation;
+
+					BounceEnemy(transEnemy.row4, vel, fullObstacle);
+				}
+			}
+		}
+
 		//Enemy vs Obstacle
 		for (auto enemy : enemies) {
 			for (auto obstacle : obstacles) {
@@ -211,6 +236,21 @@ namespace GAME
 						invul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
 						registry.emplace<GAME::Invul>(player, invul);
 					}
+				}
+			}
+		}
+
+		//Player vs Tile
+		for (auto player : players) {
+			for (auto tile : tiles) {
+				auto& colA = transformedColliders[player].collider;
+				auto& colB = transformedColliders[tile].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					registry.emplace_or_replace<ToDestroy>(tile);
 				}
 			}
 		}
@@ -672,7 +712,6 @@ namespace GAME
 					auto tile = registry.create();
 					GAME::InitializeGameEntity(registry, tile, "Tile");
 					registry.emplace<GAME::Tile>(tile);
-					registry.emplace<GAME::Obstacle>(tile);
 
 					GAME::Health dirtGridHealth;
 					dirtGridHealth.hp = (*config).at("Tile").at("hitpoints").as<int>();
