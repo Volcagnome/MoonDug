@@ -27,11 +27,15 @@ namespace GAME
 	bool ValidateNeighbor(int neighborRow, int neighborCol, int rows, int cols);
 	PathNode* CoordinatesToPathNode(entt::registry& registry, Coordinates coords);
 	GVECTORF CoordinatesToWorldPosition(entt::registry& registry, int row, int col);
+	Coordinates WorldPosToCoordinates(entt::registry& registry, GVECTORF worldPos);
 	PathNode* GetPlayerNode(entt::registry& registry);
-	std::vector<PathNode*>GetPathToPlayer(entt::registry& registry, entt::entity enemy);
+	std::vector<PathNode*>GetPathToNode(entt::registry& registry, PathNode* destination, entt::entity enemy);
 	void Update_EnemyPaths(entt::registry& registry, double deltaTime);
 	void Update_EnemyVelocity(entt::registry& registry);
 	void UpdateNodeWalkable(entt::registry& registry, Coordinates coords);
+	void GetPatrolDestination(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
+	void GetPatrolDirection(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
+	bool CheckNeighborWalkable(NodeVector* nodeVector, PathNode* currentNode, int rowOffset, int colOffset);
 }
 	
 

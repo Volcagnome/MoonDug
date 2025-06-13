@@ -72,16 +72,33 @@ namespace GAME
 			}
 		}
 
-		//UpdateEnemyAI(registry);  // This ensures enemies chase the player
-
 		// After incrementing enemiesKilled, call:
 		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
 
-		//Update Enemy Pathfinding
-		Update_EnemyPaths(registry, deltaTime);
+		auto enemyView = registry.view<Enemy>();
+		for (auto enemy : enemyView)
+		{
+			if (registry.all_of<Ghost>(enemy))
+			{
+				Transform trans = registry.get<Transform>(enemy);
+				
+				if (!GetPathToNode(registry, GetPlayerNode(registry), enemy).empty())
+					registry.remove<Ghost>(enemy);
+				else
+					UpdateEnemyAI(registry);  // This ensures enemies chase the player
 
-		//Update Enemy Velocity
-		Update_EnemyVelocity(registry);
+			}
+			else
+			{
+
+			//Update Enemy Pathfinding
+				Update_EnemyPaths(registry, deltaTime);
+
+				//Update Enemy Velocity
+				Update_EnemyVelocity(registry);
+			}
+		}
+
 
 		//Update moving non-player entitites
 		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
@@ -645,7 +662,7 @@ namespace GAME
 
 		//Inflation
 		Inflation infl;
-		infl.deflationCooldown = (*config).at("CommonEnemyStats").at("deflateCooldown").as<int>();
+		infl.deflationCooldown = (*config).at("CommonEnemyStats").at("deflateCooldown").as<float>();
 		infl.maxInflation = (*config).at("CommonEnemyStats").at("maxInflationLevel").as<int>();
 		registry.emplace<Inflation>(enemy, infl);
 
@@ -663,7 +680,7 @@ namespace GAME
 	{
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
-		GAME::Velocity newVelocity;
+		Velocity newVelocity;
 		float speed = (*config).at(entityName).at("speed").as<float>();
 		newVelocity.velocity = { 1 * speed, 0, 1 * speed };
 
@@ -953,16 +970,173 @@ namespace GAME
 			Path& pathComp = registry.get<Path>(enemy);
 
 			//Attempts to find a path to the player
-			pathComp.path = GetPathToNode(registry, GetPlayerNode(registry), enemy);
+			std::vector<PathNode*> toPlayer = GetPathToNode(registry, GetPlayerNode(registry), enemy);
 
-			
 			//If not empty, sets current destination to the world position of the first node of the path vector
-			if (!pathComp.path.empty())
+			if (!toPlayer.empty())
+			{
+				pathComp.path = toPlayer;
 				pathComp.currentDest = pathComp.path[0]->position;
+
+				if (registry.any_of<Patrol>(enemy))
+					registry.remove<Patrol>(enemy);
+				continue;
+			}
+	
+			auto& transform = registry.get<Transform>(enemy);
+			PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, transform.objectTransform.row4));
+
+			if (!registry.any_of<Patrol>(enemy)) 
+			{
+				std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+				Enemy enemyComp = registry.get<Enemy>(enemy);
+
+				Patrol patrolComp;
+				patrolComp.currentCooldown = (*config).at("CommonEnemyStats").at("patrolCooldown").as<float>();
+
+				GetPatrolDirection(registry, enemyNode, patrolComp);
+				GetPatrolDestination(registry, enemyNode, patrolComp);
+
+				if (patrolComp.patrolDestination != nullptr) 
+				{
+					registry.emplace<Patrol>(enemy, patrolComp);
+					auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
+					pathComp.path = patrolPath;
+					pathComp.currentDest = patrolPath[0]->position;
+				}
+			}
+			else
+			{
+				auto& patrolComp = registry.get<Patrol>(enemy);
+
+
+				if (patrolComp.currentCooldown > 0)
+				{
+					patrolComp.currentCooldown -= deltaTime;
+
+					if (pathComp.path.empty())
+					{
+						//Arrived at patrol destination
+						patrolComp.patrolDirection = static_cast<Patrol::Direction>(-1 * patrolComp.patrolDirection);
+
+						GetPatrolDestination(registry, enemyNode, patrolComp);
+						auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
+
+						if (!patrolPath.empty())
+						{
+							pathComp.path = patrolPath;
+							pathComp.currentDest = patrolPath[0]->position;
+						}
+					}
+				}
+				else
+				{
+					registry.emplace_or_replace<Ghost>(enemy);
+				}
+			}
 		}
 	}
 
+	void GetPatrolDirection(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp)
+	{
+		NodeVector* vec = GetNodeVector(registry);
 
+		if (vec->pathNodes.empty())
+			return;
+
+		int rows = vec->pathNodes.size();
+		int cols = vec->pathNodes[0].size();
+
+		//Check which direction is walkable
+
+		//Top neighbor
+		if (CheckNeighborWalkable(vec, currentNode, -1, 0))
+			patrolComp.patrolDirection = patrolComp.Up;
+
+		//Right neighbor
+		else if (CheckNeighborWalkable(vec, currentNode, 0, 1))
+			patrolComp.patrolDirection = patrolComp.Right;
+
+		//Bottom neighbor
+		else if (CheckNeighborWalkable(vec, currentNode, 1, 0))
+			patrolComp.patrolDirection = patrolComp.Down;
+
+		//Left neighbor
+		else if (CheckNeighborWalkable(vec, currentNode, 0, -1))
+			patrolComp.patrolDirection = patrolComp.Left;
+	}
+	
+	void GetPatrolDestination(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp)
+	{
+		//Find furthest walkable node in that direction
+
+		bool hitWall = false;
+
+		PathNode* walkableNeighbor = currentNode;
+		
+		NodeVector* vec = GetNodeVector(registry);
+
+		while (!hitWall)
+		{
+			switch (patrolComp.patrolDirection)
+			{
+			case(patrolComp.Up):
+			{
+				if (CheckNeighborWalkable(vec, walkableNeighbor, -1, 0))
+					walkableNeighbor = vec->pathNodes[walkableNeighbor->row - 1][walkableNeighbor->column];
+				else
+					hitWall = true;
+				break;
+			}
+			case(patrolComp.Right):
+			{
+				if (CheckNeighborWalkable(vec, walkableNeighbor, 0, 1))
+					walkableNeighbor = vec->pathNodes[walkableNeighbor->row][walkableNeighbor->column + 1];
+				else
+					hitWall = true;
+				break;
+			}
+			case(patrolComp.Down):
+			{
+				if (CheckNeighborWalkable(vec, walkableNeighbor, 1, 0))
+					walkableNeighbor = vec->pathNodes[walkableNeighbor->row + 1][walkableNeighbor->column];
+				else
+					hitWall = true;
+				break;
+			}
+			case(patrolComp.Left):
+			{
+				if (CheckNeighborWalkable(vec, walkableNeighbor, 0, -1))
+					walkableNeighbor = vec->pathNodes[walkableNeighbor->row][walkableNeighbor->column - 1];
+				else
+					hitWall = true;
+				break;
+			}
+			default:
+				hitWall = true;
+			}
+		}
+
+		patrolComp.patrolDestination = walkableNeighbor;
+	}
+
+	bool CheckNeighborWalkable(NodeVector* nodeVector, PathNode* currentNode, int rowOffset, int colOffset)
+	{
+		int rows = nodeVector->pathNodes.size();
+		int cols = nodeVector->pathNodes[0].size();
+		
+		bool result = false;
+
+		if (ValidateNeighbor(currentNode->row + rowOffset, currentNode->column + colOffset, rows, cols))
+		{
+			if (nodeVector->pathNodes[currentNode->row + rowOffset][currentNode->column + colOffset]->isWalkable)
+			{
+				result = true;
+			}
+		}
+
+		return result;
+	}
 
 	void Update_EnemyVelocity(entt::registry& registry)
 	{
@@ -978,6 +1152,7 @@ namespace GAME
 			//If no path, enemy stays put
 			if (pathComp.path.empty())
 			{
+
 				vel.velocity = { 0, 0, 0, 0 };
 				continue;
 			}
@@ -989,9 +1164,9 @@ namespace GAME
 				pathDir.z = pathComp.currentDest.z - enemyPos.z;
 				pathDir.y = pathDir.w = 0;
 
-				//Gets distatnce to destination
+				//Gets distance to destination
 				float magnitude = std::sqrt(pathDir.x * pathDir.x + pathDir.z * pathDir.z);
-
+			
 				//If the distance is greater than the configured arrival threshold, sets enemy's velocity in that direction
 				if (magnitude > pathComp.arrivalThreshold)
 				{
