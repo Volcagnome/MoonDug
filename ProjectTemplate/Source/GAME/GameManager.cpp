@@ -100,6 +100,7 @@ namespace GAME
 				Update_EnemyVelocity(registry);
 			}
 		}
+		UpdateEnemyFiring(registry);
 
 
 		//Update moving non-player entitites
@@ -191,6 +192,8 @@ namespace GAME
 		auto obstacles = registry.view<Obstacle, Collidable>();
 		auto cheeses = registry.view<Cheese, Collidable>();
 		auto hoseEnds = registry.view<HoseEnd, Collidable>();
+		auto bullets = registry.view<Bullet, Collidable>();
+
 
 		//Enemy vs Tile
 		for (auto enemy : enemies) {
@@ -279,6 +282,35 @@ namespace GAME
 			}
 		}
 
+		for (auto bullet : bullets) {
+			for (auto player : players) {
+				auto& colA = transformedColliders[bullet].collider;
+				auto& colB = transformedColliders[player].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+
+					//  Damage the player if not invulnerable
+					if (!registry.try_get<GAME::Invul>(player)) {
+						auto& playerHealth = registry.get<GAME::Health>(player);
+						playerHealth.hp--;
+
+						GAME::Invul invul;
+						invul.cooldown = config->at("Player").at("invulnPeriod").as<float>();
+						registry.emplace<GAME::Invul>(player, invul);
+
+						std::cout << "Bullet hit! Player HP: " << playerHealth.hp << std::endl;
+					}
+
+					//Clean up the bullet
+					registry.emplace_or_replace<GAME::ToDestroy>(bullet);
+				}
+			}
+
+		}
+
 		//Player vs Tile
 		for (auto player : players) {
 			for (auto tile : tiles) {
@@ -298,6 +330,28 @@ namespace GAME
 				}
 			}
 		}
+
+
+		// Bullet vs Tile
+		for (auto bullet : bullets) {
+			for (auto tile : tiles) {
+				auto& colA = transformedColliders[bullet].collider;
+				auto& colB = transformedColliders[tile].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) {
+					// Destroy the tile
+					registry.emplace_or_replace<GAME::ToDestroy>(tile);
+
+					//Destroy the bullet as well
+					registry.emplace_or_replace<GAME::ToDestroy>(bullet);
+
+				}
+			}
+		}
+
 
 		//Player vs Cheese
 		for (auto player : players) {
@@ -374,10 +428,27 @@ namespace GAME
 
 	}
 
+	void UpdateEnemyFiring(entt::registry& registry)
+	{
+		auto view = registry.view<GAME::Enemy, GAME::Transform>();
+
+		// Get the player entity
+		auto playerView = registry.view<GAME::Player, GAME::Transform>();
+		if (playerView.begin() == playerView.end()) return;
+		auto player = *playerView.begin();
+
+		for (auto enemy : view)
+		{
+			HandleEnemyFiring(registry, enemy, player);
+		}
+	}
+
+
 		void UpdateEnemyAI(entt::registry& registry, entt::entity enemy)
 		{
 			auto playerView = registry.view<GAME::Player, GAME::Transform>();
 			auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
+			auto& enemyComp = registry.get<GAME::Enemy>(enemy); // Get Enemy component
 
 			if (playerView.begin() == playerView.end())
 				return; // No player found
@@ -388,8 +459,8 @@ namespace GAME
 			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 			float enemySpeed = config->at("Enemy1").at("speed").as<float>();
 
-			/*for (auto enemy : enemyView)
-			{*/
+			for (auto enemy : enemyView)
+			{
 				auto& enemyTransform = registry.get<GAME::Transform>(enemy);
 				auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
 
@@ -409,8 +480,78 @@ namespace GAME
 					normalized.z * enemySpeed,
 					0.0f
 				};
-			/*}*/
+
+				// **Call the new firing method**
+				HandleEnemyFiring(registry, enemy, playerEntity);
+			}
+				
+		}	
+
+		void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
+		{
+			auto& enemyComp = registry.get<GAME::Enemy>(enemy);
+			if (enemyComp.enemyType != 1)
+				return;
+
+			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
+			auto& playerTransform = registry.get<GAME::Transform>(player);
+			auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
+			auto isInflated = registry.get<Inflation>(enemy);
+				
+
+			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+			float bulletSpeed = config->at("Enemy1").at("bulletSpeed").as<float>();
+			float firingRange = config->at("Enemy1").at("firingRange").as<float>(); 
+			float minFiringRange = config->at("Enemy1").at("minFiringRange").as<float>();
+
+			// Direction to player
+			float dx = playerTransform.objectTransform.row4.x - enemyTransform.objectTransform.row4.x;
+			float dy = playerTransform.objectTransform.row4.y - enemyTransform.objectTransform.row4.y;
+			float dz = playerTransform.objectTransform.row4.z - enemyTransform.objectTransform.row4.z;
+
+			// Compute full 3D distance
+			float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+
+			// Only fire if within range
+			if (distance > firingRange || distance < minFiringRange)
+				return;
+
+			// Normalize direction
+			if (distance > 0.001f)
+			{
+				dx /= distance;
+				dy /= distance;
+				dz /= distance;
+			}
+
+			bool canFire = true;
+
+			if (registry.try_get<GAME::Firing>(enemy))
+			{
+				Firing& firingState = registry.get<GAME::Firing>(enemy);
+				firingState.cooldown -= deltaTime;
+
+				
+
+				if (firingState.cooldown > 0)
+					canFire = false;
+				else
+					registry.remove<GAME::Firing>(enemy); // Cooldown reset
+			}
+
+			if (canFire && isInflated.inflationLevel < 1)
+			{
+				registry.emplace<GAME::Firing>(enemy, Firing{ 1.5f });
+
+				entt::entity bullet = registry.create();
+				InitializeGameEntity(registry, bullet, "Bullet", enemyTransform);
+				registry.emplace<GAME::Bullet>(bullet);
+				registry.emplace<GAME::Velocity>(bullet, GAME::Velocity{ {dx * bulletSpeed, dy * bulletSpeed, dz * bulletSpeed} });
+
+				
+			}
 		}
+
 
 	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b)
 	{

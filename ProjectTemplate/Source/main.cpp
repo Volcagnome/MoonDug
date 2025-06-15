@@ -7,6 +7,7 @@
 #include "GAME/GameComponents.h"
 #include "GAME/GameManager.h"
 #include "APP/Window.hpp"
+#include "GAME/Enemy.cpp"
 
 // Local routines for specific application behavior
 void GraphicsBehavior(entt::registry& registry);
@@ -171,6 +172,7 @@ void GameplayBehavior(entt::registry& registry)
 	enemyShatter2.shatterAmount = (*config).at("Enemy2").at("shatterAmount").as<int>();
 	enemyShatter2.shatterScale = (*config).at("Enemy2").at("shatterScale").as<float>();
 	registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
+
 
 	//Initialize Game Manager
 	float tileSpacing = 5.0f;

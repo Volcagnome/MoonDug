@@ -11,6 +11,8 @@ namespace GAME
 	
 	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox);
 	void UpdateEnemyAI(entt::registry& registry, entt::entity enemy);
+	void UpdateEnemyFiring(entt::registry& registry);
+	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player);
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
 	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
