@@ -7,7 +7,10 @@
 #include "GAME/GameComponents.h"
 #include "GAME/GameManager.h"
 #include "APP/Window.hpp"
-#include "GAME/Enemy.cpp"
+#include <mmsystem.h>
+#include <windows.h>
+
+#pragma comment(lib, "winmm.lib")
 
 // Local routines for specific application behavior
 void GraphicsBehavior(entt::registry& registry);
@@ -195,6 +198,9 @@ void GameplayBehavior(entt::registry& registry)
 
 	//Prints initial score to console
 	GAME::AddScoreAndPrint(registry, 0);
+
+	waveOutSetVolume(NULL, 0x33333333);
+	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);
 }
 
 
