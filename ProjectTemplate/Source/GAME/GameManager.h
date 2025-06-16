@@ -36,8 +36,8 @@ namespace GAME
 	PathNode* GetPlayerNode(entt::registry& registry);
 	NodeVector* GetNodeVector(entt::registry& registry);
 	std::vector<PathNode*>GetPathToNode(entt::registry& registry, PathNode* destination, entt::entity enemy);
-	void Update_EnemyPaths(entt::registry& registry, double deltaTime);
-	void Update_EnemyVelocity(entt::registry& registry);
+	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy);
+	void Update_EnemyVelocity(entt::registry& registry, entt::entity enemy);
 	void UpdateNodeWalkable(entt::registry& registry, Coordinates coords);
 	void GetPatrolDestination(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
 	void GetPatrolDirection(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);

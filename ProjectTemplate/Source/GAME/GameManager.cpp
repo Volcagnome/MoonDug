@@ -94,10 +94,10 @@ namespace GAME
 			else
 			{
 			//Update Enemy Pathfinding
-				Update_EnemyPaths(registry, deltaTime);
+				Update_EnemyPaths(registry, deltaTime, enemy);
 
 				//Update Enemy Velocity
-				Update_EnemyVelocity(registry);
+				Update_EnemyVelocity(registry, enemy);
 			}
 		}
 		UpdateEnemyFiring(registry);
@@ -459,8 +459,8 @@ namespace GAME
 			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 			float enemySpeed = config->at("Enemy1").at("speed").as<float>();
 
-			for (auto enemy : enemyView)
-			{
+			/*for (auto enemy : enemyView)
+			{*/
 				auto& enemyTransform = registry.get<GAME::Transform>(enemy);
 				auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
 
@@ -483,7 +483,7 @@ namespace GAME
 
 				// **Call the new firing method**
 				HandleEnemyFiring(registry, enemy, playerEntity);
-			}
+			//}
 				
 		}	
 
@@ -1160,16 +1160,13 @@ namespace GAME
 
 	}
 
-	void Update_EnemyPaths(entt::registry& registry, double deltaTime)
+	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy)
 	{
-		//Gets all enemies with a Path and Inflation component
-		auto enemyView = registry.view<Path, Inflation>();
-		for (auto enemy : enemyView)
-		{
+
 			//If enemy is currentlly inflated, skips pathfinding
 			Inflation infl = registry.get<Inflation>(enemy);
 			if (infl.inflationLevel > 0)
-				continue;
+				return;
 
 			Path& pathComp = registry.get<Path>(enemy);
 
@@ -1182,7 +1179,7 @@ namespace GAME
 				pathComp.path = toPlayer;
 				pathComp.currentDest = pathComp.path[0]->position;
 
-				continue;
+				return;
 			}
 	
 			auto& transform = registry.get<Transform>(enemy);
@@ -1226,7 +1223,9 @@ namespace GAME
 						if (!patrolPath.empty())
 						{
 							pathComp.path = patrolPath;
-							pathComp.currentDest = patrolPath[0]->position;
+
+							if(!patrolPath.empty())
+								pathComp.currentDest = patrolPath[0]->position;
 						}
 					}
 				}
@@ -1234,7 +1233,7 @@ namespace GAME
 				{
 					registry.emplace_or_replace<Ghost>(enemy);
 				}
-			}
+			
 		}
 	}
 
@@ -1339,11 +1338,8 @@ namespace GAME
 		return result;
 	}
 
-	void Update_EnemyVelocity(entt::registry& registry)
+	void Update_EnemyVelocity(entt::registry& registry, entt::entity enemy)
 	{
-		auto enemyView = registry.view<Path, Velocity, Transform>();
-		for (auto enemy : enemyView)
-		{
 			auto& trans = registry.get<Transform>(enemy);
 			auto& vel = registry.get<Velocity>(enemy);
 			auto& pathComp = registry.get<Path>(enemy);
@@ -1355,7 +1351,7 @@ namespace GAME
 			{
 
 				vel.velocity = { 0, 0, 0, 0 };
-				continue;
+				return;
 			}
 			else
 			{
@@ -1387,7 +1383,7 @@ namespace GAME
 						pathComp.currentDest = pathComp.path[0]->position;
 				}
 			}
-		}
+		
 	}
 
 	//Updates the isWalkable bool of a node after destroying a dirt tile
