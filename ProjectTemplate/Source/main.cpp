@@ -46,6 +46,8 @@ int main()
 	// registry will still be intact while this is happening
 	registry.clear(); 
 
+	GAME::CleanupDigSounds();
+
 	return 0; // now destructors will be called for all components
 }
 
@@ -221,6 +223,8 @@ void GameplayBehavior(entt::registry& registry)
 
 	waveOutSetVolume(NULL, 0x33333333);
 	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);
+
+	GAME::InitDigSounds();
 }
 
 

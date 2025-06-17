@@ -32,6 +32,9 @@ namespace GAME
 		GW::MATH::GOBBF collider;
 		GW::MATH::GMATRIXF worldTransform; 
 	};
+
+
+
 	
 	//entity LifeTime used for despawning after a set time
 	struct Lifetime

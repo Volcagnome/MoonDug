@@ -4,10 +4,37 @@
 #include "../DRAW/DrawComponents.h"
 #include "../UTIL/Utilities.h"
 #include <cmath>
+#include <mmsystem.h>
+#include <windows.h>
+#include <vector>
+#include <cstdlib>
+
+#pragma comment(lib, "winmm.lib")
 
 namespace GAME
 {
 	using namespace GW::MATH;
+	
+	
+	//Sound Effects
+	void InitDigSounds() {
+		mciSendString(L"open \"../Audio/Dig1.wav\" type waveaudio alias dig1", NULL, 0, NULL);
+		mciSendString(L"open \"../Audio/Dig2.wav\" type waveaudio alias dig2", NULL, 0, NULL);
+		mciSendString(L"open \"../Audio/Dig3.wav\" type waveaudio alias dig3", NULL, 0, NULL);
+	}
+
+	void CleanupDigSounds() {
+		mciSendString(L"close dig1", NULL, 0, NULL);
+		mciSendString(L"close dig2", NULL, 0, NULL);
+		mciSendString(L"close dig3", NULL, 0, NULL);
+	}
+
+	void PlayDigSound() {
+		int idx = rand() % 3;
+		std::wstring cmd = L"play dig" + std::to_wstring(idx + 1) + L" from 0";
+		mciSendString(cmd.c_str(), NULL, 0, NULL);
+	}
+
 
 	namespace
 	{
@@ -19,6 +46,7 @@ namespace GAME
 	{
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		bool digSoundPlayed = false;
 
 		//Check game state
 		auto checkPlayerView = registry.view<Player>();
@@ -327,6 +355,11 @@ namespace GAME
 					AddScoreAndPrint(registry, tileComp.points);
 					Coordinates tileCoords = registry.get<Coordinates>(tile);
 					UpdateNodeWalkable(registry, tileCoords);
+					if (!digSoundPlayed) {
+						PlayDigSound(); // Call your MCI-based SFX here
+						digSoundPlayed = true;
+					}
+
 				}
 			}
 		}
@@ -483,7 +516,7 @@ namespace GAME
 
 				// **Call the new firing method**
 				HandleEnemyFiring(registry, enemy, playerEntity);
-			//}
+				/*}*/
 				
 		}	
 

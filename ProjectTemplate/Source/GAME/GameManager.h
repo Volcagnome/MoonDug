@@ -43,6 +43,11 @@ namespace GAME
 	void GetPatrolDestination(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
 	void GetPatrolDirection(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
 	bool CheckNeighborWalkable(NodeVector* nodeVector, PathNode* currentNode, int rowOffset, int colOffset);
+
+	//Sound Effects
+	void InitDigSounds();
+	void CleanupDigSounds();
+	void PlayDigSound();
 }
 	
 
