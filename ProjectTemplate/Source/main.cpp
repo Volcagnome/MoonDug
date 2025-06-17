@@ -9,6 +9,9 @@
 #include "APP/Window.hpp"
 #include <mmsystem.h>
 #include <windows.h>
+#include "imgui.h"
+#include "backends/imgui_impl_win32.h"
+#include "backends/imgui_impl_vulkan.h"
 
 #pragma comment(lib, "winmm.lib")
 
@@ -36,7 +39,6 @@ int main()
 
 	GameplayBehavior(registry); // create entities and components for gameplay
 
-	
 	MainLoopBehavior(registry); // update windows and input
 
 	// clear all entities and components from the registry
@@ -71,7 +73,6 @@ void GraphicsBehavior(entt::registry& registry)
 	registry.emplace<APP::Window>(display,
 		APP::Window{ startX, startY, windowWidth, windowHeight, GW::SYSTEM::GWindowStyle::WINDOWEDBORDERED, "Moon Dug"});
 
-
 	// Create the input
 	auto& input =  registry.ctx().emplace<UTIL::Input>();
 	auto& window = registry.get<GW::SYSTEM::GWindow>(display);
@@ -82,6 +83,22 @@ void GraphicsBehavior(entt::registry& registry)
 	pressEvents.Create(32);
 	input.bufferedInput.Register(pressEvents);
 	input.gamePads.Register(pressEvents);
+
+	//Initialize imGUI
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGuiIO& io = ImGui::GetIO();
+	ImGui::StyleColorsClassic();
+
+	GW::SYSTEM::UNIVERSAL_WINDOW_HANDLE windowHandle;
+
+	if (window.GetWindowHandle(windowHandle) == GW::GReturn::SUCCESS)
+	{
+		ImGui_ImplWin32_Init((HWND)windowHandle.window);
+		DRAW::imGUI imGUIcomp;
+		imGUIcomp.windowHandle = windowHandle;
+		registry.emplace<DRAW::imGUI>(display, imGUIcomp);
+	}
 
 	// Create a transient component to initialize the Renderer
 	std::string vertShader = (*config).at("Shaders").at("vertex").as<std::string>();
@@ -119,6 +136,9 @@ void GraphicsBehavior(entt::registry& registry)
 	GW::MATH::GMatrix::InverseF(initialCamera, initialCamera);
 	registry.emplace<DRAW::Camera>(display,
 		DRAW::Camera{ initialCamera });
+
+
+
 }
 
 

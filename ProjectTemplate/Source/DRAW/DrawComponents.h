@@ -33,8 +33,15 @@ namespace DRAW
 		GW::MATH::GMATRIXF projMatrix;
 		VkDescriptorSetLayout descriptorLayout = nullptr;
 		VkDescriptorPool descriptorPool = nullptr;
+		VkDescriptorPool imguiDescriptorPool = nullptr;
 		std::vector<VkDescriptorSet> descriptorSets;
 		VkClearValue clrAndDepth[2];
+
+	};
+
+	struct imGUI
+	{
+		GW::SYSTEM::UNIVERSAL_WINDOW_HANDLE windowHandle;
 	};
 
 	struct VulkanVertexBuffer

@@ -2,11 +2,14 @@
 #include "../CCL.h"
 // component dependencies
 #include "./Utility/FileIntoString.h"
+#include "imgui_impl_vulkan.h"
 
 #include "shaderc/shaderc.h" // needed for compiling shaders at runtime
 #ifdef _WIN32 // must use MT platform DLL libraries on windows
 #pragma comment(lib, "shaderc_combined.lib") 
 #endif
+#include <imgui_impl_win32.h>
+#include "imGUI_Custom.h"
 
 namespace DRAW
 {
@@ -290,115 +293,207 @@ namespace DRAW
 		vkCreateGraphicsPipelines(vulkanRenderer.device, VK_NULL_HANDLE, 1, &pipeline_create_info, nullptr, &vulkanRenderer.pipeline);
 	}
 
+	void InitializeImGUI(DRAW::VulkanRenderer& renderer)
+	{
+		VkDescriptorPoolSize pool_sizes[] = 
+		{
+			{ VK_DESCRIPTOR_TYPE_SAMPLER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1000 },
+			{ VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1000 },
+			{ VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1000 },
+			{ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1000 },
+			{ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1000 },
+			{ VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1000 }
+		};
+
+		VkDescriptorPoolCreateInfo pool_info{};
+		pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+		pool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+		pool_info.maxSets = 1000 * (uint32_t)std::size(pool_sizes);
+		pool_info.poolSizeCount = (uint32_t)std::size(pool_sizes);
+		pool_info.pPoolSizes = pool_sizes;
+
+		if (vkCreateDescriptorPool(renderer.device, &pool_info, nullptr, &renderer.imguiDescriptorPool) != VK_SUCCESS)
+		{
+			std::cout << "Failed to create ImGui descriptor pool!" << std::endl;
+			abort();
+		}
+	}
+
+	VkCommandBuffer BeginSingleTimeCommands(VkDevice device, VkCommandPool commandPool)
+	{
+		VkCommandBufferAllocateInfo allocInfo{};
+		allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		allocInfo.commandPool = commandPool;
+		allocInfo.commandBufferCount = 1;
+
+		VkCommandBuffer commandBuffer;
+		vkAllocateCommandBuffers(device, &allocInfo, &commandBuffer);
+
+		VkCommandBufferBeginInfo beginInfo{};
+		beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+		// VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT indicates the buffer will be submitted once and then reset
+		beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+
+		vkBeginCommandBuffer(commandBuffer, &beginInfo);
+
+		return commandBuffer;
+	}
+
+	void InitializeImGuiVulkanBackend(DRAW::VulkanRenderer& vulkanRenderer)
+	{
+		void* instancePtr = nullptr;
+		vulkanRenderer.vlkSurface.GetInstance(&instancePtr);
+		VkInstance instance = reinterpret_cast<VkInstance>(instancePtr);
+
+		unsigned int graphicsIndex = 0;
+		unsigned int presentIndex = 0;
+		vulkanRenderer.vlkSurface.GetQueueFamilyIndices(graphicsIndex, presentIndex);
+
+		void* queue = nullptr;
+		vulkanRenderer.vlkSurface.GetGraphicsQueue(&queue);
+		VkQueue graphicsQueue = reinterpret_cast<VkQueue>(queue);
+
+		unsigned int imageCount;
+		vulkanRenderer.vlkSurface.GetSwapchainImageCount(imageCount);
+
+		ImGui_ImplVulkan_InitInfo init_info = {};
+		init_info.Instance = instance;
+		init_info.PhysicalDevice = vulkanRenderer.physicalDevice;
+		init_info.Device = vulkanRenderer.device;
+		init_info.QueueFamily = graphicsIndex;
+		init_info.Queue = graphicsQueue;
+		init_info.PipelineCache = VK_NULL_HANDLE;
+		init_info.DescriptorPool = vulkanRenderer.imguiDescriptorPool;
+		init_info.Subpass = 0;
+		init_info.MinImageCount = imageCount;
+		init_info.ImageCount = imageCount;
+		init_info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+		init_info.Allocator = nullptr;
+		init_info.CheckVkResultFn = nullptr;
+
+		init_info.RenderPass = vulkanRenderer.renderPass;
+
+		ImGui_ImplVulkan_Init(&init_info);
+	}
+
 	//*** SYSTEMS ***//
 
 	// run this code when a VulkanRenderer component is connected
-	void Construct_VulkanRenderer(entt::registry& registry, entt::entity entity)
-	{
-		if (!registry.all_of<GW::SYSTEM::GWindow>(entity))
+		void Construct_VulkanRenderer(entt::registry& registry, entt::entity entity)
 		{
-			std::cout << "Window not added to the registry yet!" << std::endl;
-			abort();
-			return;
-		}
+			if (!registry.all_of<GW::SYSTEM::GWindow>(entity))
+			{
+				std::cout << "Window not added to the registry yet!" << std::endl;
+				abort();
+				return;
+			}
 
-		if (!registry.all_of<VulkanRendererInitialization>(entity))
-		{
-			std::cout << "Initialization Data not added to the registry yet!" << std::endl;
-			abort();
-			return;
-		}
+			if (!registry.all_of<VulkanRendererInitialization>(entity))
+			{
+				std::cout << "Initialization Data not added to the registry yet!" << std::endl;
+				abort();
+				return;
+			}
 
-		auto& vulkanRenderer = registry.get<VulkanRenderer>(entity);
-		auto& initializationData = registry.get<VulkanRendererInitialization>(entity);
+			auto& vulkanRenderer = registry.get<VulkanRenderer>(entity);
+			auto& initializationData = registry.get<VulkanRendererInitialization>(entity);
 
-		GW::SYSTEM::GWindow win = registry.get<GW::SYSTEM::GWindow>(entity);		
-#ifndef NDEBUG
-		const char* debugLayers[] = {
-			"VK_LAYER_KHRONOS_validation", // standard validation layer
-		};
-		if (-vulkanRenderer.vlkSurface.Create(win, GW::GRAPHICS::DEPTH_BUFFER_SUPPORT,
-			sizeof(debugLayers) / sizeof(debugLayers[0]),
-			debugLayers, 0, nullptr, 0, nullptr, false))
-#else
-		if (-vulkanRenderer.vlkSurface.Create(win, GW::GRAPHICS::DEPTH_BUFFER_SUPPORT))
-#endif
-		{
-			std::cout << "Failed to create Vulkan Surface!" << std::endl;
-			abort();
-			return;
-		}
+			GW::SYSTEM::GWindow win = registry.get<GW::SYSTEM::GWindow>(entity);		
+	#ifndef NDEBUG
+			const char* debugLayers[] = {
+				"VK_LAYER_KHRONOS_validation", // standard validation layer
+			};
+			if (-vulkanRenderer.vlkSurface.Create(win, GW::GRAPHICS::DEPTH_BUFFER_SUPPORT,
+				sizeof(debugLayers) / sizeof(debugLayers[0]),
+				debugLayers, 0, nullptr, 0, nullptr, false))
+	#else
+			if (-vulkanRenderer.vlkSurface.Create(win, GW::GRAPHICS::DEPTH_BUFFER_SUPPORT))
+	#endif
+			{
+				std::cout << "Failed to create Vulkan Surface!" << std::endl;
+				abort();
+				return;
+			}
 
-		vulkanRenderer.clrAndDepth[0].color = initializationData.clearColor;
-		vulkanRenderer.clrAndDepth[1].depthStencil = initializationData.depthStencil;
+			vulkanRenderer.clrAndDepth[0].color = initializationData.clearColor;
+			vulkanRenderer.clrAndDepth[1].depthStencil = initializationData.depthStencil;
 
-		// Create Projection matrix
-		float aspectRatio;
-		vulkanRenderer.vlkSurface.GetAspectRatio(aspectRatio);
-		GW::MATH::GMatrix::ProjectionVulkanLHF(G2D_DEGREE_TO_RADIAN_F(initializationData.fovDegrees), aspectRatio, initializationData.nearPlane, initializationData.farPlane, vulkanRenderer.projMatrix);
+			// Create Projection matrix
+			float aspectRatio;
+			vulkanRenderer.vlkSurface.GetAspectRatio(aspectRatio);
+			GW::MATH::GMatrix::ProjectionVulkanLHF(G2D_DEGREE_TO_RADIAN_F(initializationData.fovDegrees), aspectRatio, initializationData.nearPlane, initializationData.farPlane, vulkanRenderer.projMatrix);
 
 		
-		vulkanRenderer.vlkSurface.GetDevice((void**)&vulkanRenderer.device);
-		vulkanRenderer.vlkSurface.GetPhysicalDevice((void**)&vulkanRenderer.physicalDevice);
-		vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
+			vulkanRenderer.vlkSurface.GetDevice((void**)&vulkanRenderer.device);
+			vulkanRenderer.vlkSurface.GetPhysicalDevice((void**)&vulkanRenderer.physicalDevice);
+			vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
 
-		// Intialize runtime shader compiler HLSL -> SPIRV
-		shaderc_compiler_t compiler = shaderc_compiler_initialize();
-		shaderc_compile_options_t options = shaderc_compile_options_initialize();
-		shaderc_compile_options_set_source_language(options, shaderc_source_language_hlsl);
-		shaderc_compile_options_set_invert_y(options, false);
-#ifndef NDEBUG
-		shaderc_compile_options_set_generate_debug_info(options);
-#endif
+			InitializeImGUI(vulkanRenderer);
+			InitializeImGuiVulkanBackend(vulkanRenderer);
 
-		// Vertex Shader
-		std::string vertexShaderSource = ReadFileIntoString(initializationData.vertexShaderName.c_str());
+			// Intialize runtime shader compiler HLSL -> SPIRV
+			shaderc_compiler_t compiler = shaderc_compiler_initialize();
+			shaderc_compile_options_t options = shaderc_compile_options_initialize();
+			shaderc_compile_options_set_source_language(options, shaderc_source_language_hlsl);
+			shaderc_compile_options_set_invert_y(options, false);
+	#ifndef NDEBUG
+			shaderc_compile_options_set_generate_debug_info(options);
+	#endif
 
-		shaderc_compilation_result_t result = shaderc_compile_into_spv( // compile
-			compiler, vertexShaderSource.c_str(), vertexShaderSource.length(),
-			shaderc_vertex_shader, "main.vert", "main", options);
+			// Vertex Shader
+			std::string vertexShaderSource = ReadFileIntoString(initializationData.vertexShaderName.c_str());
 
-		if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) // errors?
-		{
-			std::cout << "Vertex Shader Errors : \n" << shaderc_result_get_error_message(result) << std::endl;
-			abort();
-			return;
+			shaderc_compilation_result_t result = shaderc_compile_into_spv( // compile
+				compiler, vertexShaderSource.c_str(), vertexShaderSource.length(),
+				shaderc_vertex_shader, "main.vert", "main", options);
+
+			if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) // errors?
+			{
+				std::cout << "Vertex Shader Errors : \n" << shaderc_result_get_error_message(result) << std::endl;
+				abort();
+				return;
+			}
+
+			GvkHelper::create_shader_module(vulkanRenderer.device, shaderc_result_get_length(result), // load into Vulkan
+				(char*)shaderc_result_get_bytes(result), &vulkanRenderer.vertexShader);
+
+			shaderc_result_release(result); // done
+
+			// Fragment Shader
+			std::string fragmentShaderSource = ReadFileIntoString(initializationData.fragmentShaderName.c_str());
+
+			result = shaderc_compile_into_spv( // compile
+				compiler, fragmentShaderSource.c_str(), fragmentShaderSource.length(),
+				shaderc_fragment_shader, "main.frag", "main", options);
+
+			if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) // errors?
+			{
+				std::cout << "Fragment Shader Errors : \n" << shaderc_result_get_error_message(result) << std::endl;
+				abort();
+				return;
+			}
+
+			GvkHelper::create_shader_module(vulkanRenderer.device, shaderc_result_get_length(result), // load into Vulkan
+				(char*)shaderc_result_get_bytes(result), &vulkanRenderer.fragmentShader);
+
+			shaderc_result_release(result); // done
+
+			// Free runtime shader compiler resources
+			shaderc_compile_options_release(options);
+			shaderc_compiler_release(compiler);
+
+			InitializeGraphicsPipeline(registry, entity);
+
+			// Remove the initializtion data as we no longer need it
+			registry.remove<VulkanRendererInitialization>(entity);
+
 		}
-
-		GvkHelper::create_shader_module(vulkanRenderer.device, shaderc_result_get_length(result), // load into Vulkan
-			(char*)shaderc_result_get_bytes(result), &vulkanRenderer.vertexShader);
-
-		shaderc_result_release(result); // done
-
-		// Fragment Shader
-		std::string fragmentShaderSource = ReadFileIntoString(initializationData.fragmentShaderName.c_str());
-
-		result = shaderc_compile_into_spv( // compile
-			compiler, fragmentShaderSource.c_str(), fragmentShaderSource.length(),
-			shaderc_fragment_shader, "main.frag", "main", options);
-
-		if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) // errors?
-		{
-			std::cout << "Fragment Shader Errors : \n" << shaderc_result_get_error_message(result) << std::endl;
-			abort();
-			return;
-		}
-
-		GvkHelper::create_shader_module(vulkanRenderer.device, shaderc_result_get_length(result), // load into Vulkan
-			(char*)shaderc_result_get_bytes(result), &vulkanRenderer.fragmentShader);
-
-		shaderc_result_release(result); // done
-
-		// Free runtime shader compiler resources
-		shaderc_compile_options_release(options);
-		shaderc_compiler_release(compiler);
-
-		InitializeGraphicsPipeline(registry, entity);
-
-		// Remove the initializtion data as we no longer need it
-		registry.remove<VulkanRendererInitialization>(entity);
-
-	}
 
 	// run this code when a VulkanRenderer component is updated
 	void Update_VulkanRenderer(entt::registry& registry, entt::entity entity)
@@ -430,6 +525,12 @@ namespace DRAW
 		vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
 		vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanRenderer.pipeline);
+
+
+		//Starts new ImGui frame
+		ImGui_ImplVulkan_NewFrame();
+		ImGui_ImplWin32_NewFrame();
+		ImGui::NewFrame();
 
 		// Update uniform and storage buffers
 		registry.patch<VulkanUniformBuffer>(entity);
@@ -494,6 +595,17 @@ namespace DRAW
 			
 		}
 
+		//UI rendering functions go here:
+		//
+
+		RenderScore(registry);
+
+		//
+		//but before this other stuff vv
+		ImGui::Render();
+		ImDrawData* draw_data = ImGui::GetDrawData();
+		ImGui_ImplVulkan_RenderDrawData(draw_data, commandBuffer);
+
 		vulkanRenderer.vlkSurface.EndFrame(true);
 	}
 
@@ -503,6 +615,12 @@ namespace DRAW
 		auto& vulkanRenderer = registry.get<VulkanRenderer>(entity);
 		// wait till everything has completed
 		vkDeviceWaitIdle(vulkanRenderer.device);
+
+		ImGui_ImplVulkan_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+		// Destroy ImGui context
+		ImGui::DestroyContext();
+
 		// Remove Buffer compontents
 		registry.remove<VulkanIndexBuffer>(entity);
 		registry.remove<VulkanVertexBuffer>(entity);
@@ -512,6 +630,7 @@ namespace DRAW
 
 		vkDestroyDescriptorSetLayout(vulkanRenderer.device, vulkanRenderer.descriptorLayout, nullptr);
 		vkDestroyDescriptorPool(vulkanRenderer.device, vulkanRenderer.descriptorPool, nullptr);
+		vkDestroyDescriptorPool(vulkanRenderer.device, vulkanRenderer.imguiDescriptorPool, nullptr);
 
 		// Release allocated shaders & pipeline
 		vkDestroyShaderModule(vulkanRenderer.device, vulkanRenderer.vertexShader, nullptr);

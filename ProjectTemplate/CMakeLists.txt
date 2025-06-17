@@ -28,14 +28,32 @@ ADD_DEFINITIONS(-DUNICODE)
 ADD_DEFINITIONS(-D_UNICODE)
 
 if (WIN32)
-	# by default CMake selects "ALL_BUILD" as the startup project 
-	set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${PROJECT_NAME})
-	add_executable (${PROJECT_NAME} ${SOURCE_FILES})
-	source_group(TREE ${CMAKE_SOURCE_DIR} FILES ${SOURCE_FILES})
-	target_include_directories(${PROJECT_NAME} PUBLIC $ENV{VULKAN_SDK}/Include/)
-	target_link_directories(${PROJECT_NAME} PUBLIC $ENV{VULKAN_SDK}/Lib/)
-	# shaderc_combined.lib in Vulkan requires this for debug & release (runtime shader compiling)
-	target_compile_options(${PROJECT_NAME} PRIVATE "/MD")
+    # by default CMake selects "ALL_BUILD" as the startup project 
+    set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${PROJECT_NAME})
+    
+    add_executable(${PROJECT_NAME} ${SOURCE_FILES})
+    
+    set(IMGUI_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/imgui.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/imgui_draw.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/imgui_tables.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/imgui_widgets.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/backends/imgui_impl_vulkan.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/backends/imgui_impl_win32.cpp
+    )
+    
+    target_sources(${PROJECT_NAME} PRIVATE ${IMGUI_SOURCES})
+    
+    target_include_directories(${PROJECT_NAME} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImGui/backends
+    )
+    
+    source_group(TREE ${CMAKE_SOURCE_DIR} FILES ${SOURCE_FILES})
+    target_include_directories(${PROJECT_NAME} PUBLIC $ENV{VULKAN_SDK}/Include/)
+    target_link_directories(${PROJECT_NAME} PUBLIC $ENV{VULKAN_SDK}/Lib/)
+    # shaderc_combined.lib in Vulkan requires this for debug & release (runtime shader compiling)
+    target_compile_options(${PROJECT_NAME} PRIVATE "/MD")
 endif(WIN32)
 
 if(UNIX AND NOT APPLE)
