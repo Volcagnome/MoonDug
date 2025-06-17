@@ -48,3 +48,62 @@ using namespace GAME;
             ImGui::PopStyleVar();
         }
     }
+
+    void RenderLoseScreen(entt::registry& registry) {
+        auto view = registry.view<Player, Health, Score>();
+
+        bool playerIsDead = false;
+        Score finalScore{}; // Just in case
+
+        for (auto entity : view)
+        {
+            const Health& health = view.get<Health>(entity);
+            if (health.hp <= 0)
+            {
+                playerIsDead = true;
+                finalScore = view.get<Score>(entity);
+                break; // Found a dead player, no need to keep checking
+            }
+        }
+
+        if (!playerIsDead)
+            return;
+
+        // Render the lose screen
+        ImGuiIO& io = ImGui::GetIO();
+        ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+
+        ImVec2 textSize = ImGui::CalcTextSize("GAME OVER");
+        ImGui::SetNextWindowPos(ImVec2(center.x - textSize.x, center.y - textSize.y), ImGuiCond_Always);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0.75f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+
+        ImGui::Begin("LoseScreen", nullptr,
+            ImGuiWindowFlags_NoDecoration |
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoFocusOnAppearing |
+            ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoMove |
+            ImGuiWindowFlags_NoInputs);
+
+        ImGui::SetWindowFontScale(3.0f);
+        ImGui::Text("GAME OVER");
+
+        ImGui::SetWindowFontScale(1.8f);
+        std::stringstream ss;
+        ss << "Score: " << std::setfill('0') << std::setw(5) << finalScore.value;
+        ImGui::Text("%s", ss.str().c_str());
+
+        ImGui::SetWindowFontScale(1.2f);
+        if (ImGui::Button("Restart"))
+        {
+            
+        }
+
+
+        ImGui::End();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+
+
+    }

@@ -599,6 +599,8 @@ namespace DRAW
 		//
 
 		RenderScore(registry);
+		entt::entity player = registry.create();
+		RenderLoseScreen(registry);
 
 		//
 		//but before this other stuff vv
