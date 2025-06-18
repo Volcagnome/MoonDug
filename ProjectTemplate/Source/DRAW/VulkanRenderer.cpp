@@ -429,10 +429,12 @@ namespace DRAW
 			vulkanRenderer.vlkSurface.GetAspectRatio(aspectRatio);
 			GW::MATH::GMatrix::ProjectionVulkanLHF(G2D_DEGREE_TO_RADIAN_F(initializationData.fovDegrees), aspectRatio, initializationData.nearPlane, initializationData.farPlane, vulkanRenderer.projMatrix);
 
-		
 			vulkanRenderer.vlkSurface.GetDevice((void**)&vulkanRenderer.device);
 			vulkanRenderer.vlkSurface.GetPhysicalDevice((void**)&vulkanRenderer.physicalDevice);
 			vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
+
+			ImGuiIO& io = ImGui::GetIO();
+			io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
 
 			InitializeImGUI(vulkanRenderer);
 			InitializeImGuiVulkanBackend(vulkanRenderer);
@@ -599,6 +601,7 @@ namespace DRAW
 		//
 
 		RenderScore(registry);
+		RenderPlayerLives(registry);
 		entt::entity player = registry.create();
 		RenderLoseScreen(registry);
 

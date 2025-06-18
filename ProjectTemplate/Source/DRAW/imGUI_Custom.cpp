@@ -1,4 +1,4 @@
-#include "imGUI_Custom.h"
+﻿#include "imGUI_Custom.h"
 #include <imgui.h>
 #include <backends/imgui_impl_vulkan.h>
 #include <backends/imgui_impl_win32.h>
@@ -48,6 +48,38 @@ using namespace GAME;
             ImGui::PopStyleColor();
             ImGui::PopStyleVar();
         }
+    }
+
+    void RenderPlayerLives(entt::registry& registry)
+    {
+        int lives = 0;
+        auto view = registry.view<GAME::Player, GAME::Health>();
+        for (auto entity : view) {
+            lives = view.get<GAME::Health>(entity).hp;
+            break;
+        }
+
+        ImGui::SetNextWindowPos(ImVec2(20, 60), ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
+
+        ImGui::Begin("PlayerLivesWindow", nullptr,
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs);
+
+        ImGui::SetWindowFontScale(2.0f);
+
+        for (int i = 0; i < lives; ++i)
+        {
+            if (i > 0) ImGui::SameLine();
+            //ImGui::TextColored(ImVec4(1, 0, 0, 1), "X"); // red X
+            ImGui::TextColored(ImVec4(1, 0, 0, 1), u8"\u2665"); // Red heart
+        }
+
+        ImGui::End();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
     }
 
     void RenderLoseScreen(entt::registry& registry) {
