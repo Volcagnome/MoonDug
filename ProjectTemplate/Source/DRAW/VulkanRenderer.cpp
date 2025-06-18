@@ -607,7 +607,7 @@ namespace DRAW
 
 		RenderScore(registry);
 
-		RenderPlayerLives(registry);
+		//RenderPlayerLives(registry);
 
 		RenderLoseScreen(registry);
 

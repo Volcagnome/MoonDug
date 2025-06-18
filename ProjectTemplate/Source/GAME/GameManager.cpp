@@ -58,6 +58,11 @@ namespace GAME
 			{
 				std::cout << "You Lose. Game over, dork";
 				registry.emplace_or_replace<GameOver>(entity);
+				auto stateView = registry.view<GAME::GameState>();
+				if (!stateView.empty()) {
+					auto stateEntity = *stateView.begin();
+					registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+				}
 			}
 		}
 
@@ -66,6 +71,11 @@ namespace GAME
 		{
 			std::cout << "Game Over. You win this time.";
 			registry.emplace_or_replace<GameOver>(entity);
+			auto stateView = registry.view<GAME::GameState>();
+			if (!stateView.empty()) {
+				auto stateEntity = *stateView.begin();
+				registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+			}
 		}
 
 		////Handle enemy shattering

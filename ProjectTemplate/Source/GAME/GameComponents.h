@@ -92,7 +92,10 @@ namespace GAME
 		Direction patrolDirection; 
 		float currentCooldown=0; 
 	};
-
+	struct GameState 
+	{
+		bool showLoseScreen = false;
+	};
 
 	//***Deprecated***
 	struct Shatters

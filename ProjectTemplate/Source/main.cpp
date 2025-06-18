@@ -154,6 +154,9 @@ void GameplayBehavior(entt::registry& registry)
 {
 	std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 	DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
+	auto stateEntity = registry.create();
+	registry.emplace<GAME::GameState>(stateEntity);
+
 
 	//Initialize Player
 	auto player = registry.create();
