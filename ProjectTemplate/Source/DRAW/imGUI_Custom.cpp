@@ -114,10 +114,8 @@ using namespace GAME;
         ImGui::Begin("LoseScreen", nullptr,
             ImGuiWindowFlags_NoDecoration |
             ImGuiWindowFlags_AlwaysAutoResize |
-            ImGuiWindowFlags_NoFocusOnAppearing |
             ImGuiWindowFlags_NoNav |
-            ImGuiWindowFlags_NoMove |
-            ImGuiWindowFlags_NoInputs);
+            ImGuiWindowFlags_NoMove);
 
         ImGui::SetWindowFontScale(3.0f);
         ImGui::Text("GAME OVER");
@@ -130,29 +128,26 @@ using namespace GAME;
         ImGui::SetWindowFontScale(1.2f);
         if (ImGui::Button("Restart"))
         {
-        //    // --- RESET LOGIC ---
-        //// Destroy all Tiles and Enemies
-        //    auto cleanupView = registry.view<Tile>();
-        //    for (auto entity : cleanupView)
-        //        registry.destroy(entity);
 
-        //    auto enemyView = registry.view<Enemy>();
-        //    for (auto entity : enemyView)
-        //        registry.destroy(entity);
+            // --- RESET LOGIC ---
+         //Destroy all Tiles and Enemies
+            auto cleanupView = registry.view<Tile>();
+            for (auto entity : cleanupView)
+                registry.destroy(entity);
 
-        //    auto nodeView = registry.view<PathNode>();
-        //    for (auto entity : enemyView)
-        //        registry.destroy(entity);
-        //   
+            auto enemyView = registry.view<Enemy>();
+            for (auto entity : enemyView)
+                registry.destroy(entity);
 
-        //    // Reload level (order matters)
-        //    float tileSpacing = 5.0f;
-        //    std::vector<std::vector<GAME::PathNode*>> Level2Layout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
-        //    GAME::InitializeFromLayout(registry, Level2Layout, tileSpacing);
-        //    GAME::InitializeNodes(registry, Level2Layout, tileSpacing);
+            GAME::ClearNodeVector(registry);
+
+            // Reload level (order matters)
+            float tileSpacing = 5.0f;
+            std::vector<std::vector<GAME::PathNode*>> Level2Layout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
+            GAME::InitializeFromLayout(registry, Level2Layout, tileSpacing);
+            GAME::InitializeNodes(registry, Level2Layout, tileSpacing);
 
         }
-
 
         ImGui::End();
         ImGui::PopStyleVar();

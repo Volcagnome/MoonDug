@@ -149,6 +149,7 @@ namespace GAME
 			input.immediateInput.GetState(G_KEY_S, S_KeyState);
 			input.immediateInput.GetState(G_KEY_D, D_KeyState);
 			input.immediateInput.GetState(G_KEY_A, A_KeyState);
+	
 
 			//Calculate movement based on input
 			deltaZ = W_KeyState - S_KeyState;

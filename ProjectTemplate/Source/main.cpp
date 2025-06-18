@@ -19,6 +19,8 @@
 void GraphicsBehavior(entt::registry& registry);
 void GameplayBehavior(entt::registry& registry);
 void MainLoopBehavior(entt::registry& registry);
+ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk);
+//LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 // Architecture is based on components/entities pushing updates to other components/entities (via "patch" function)
 int main()
@@ -93,13 +95,14 @@ void GraphicsBehavior(entt::registry& registry)
 	ImGui::StyleColorsClassic();
 
 	GW::SYSTEM::UNIVERSAL_WINDOW_HANDLE windowHandle;
-
 	if (window.GetWindowHandle(windowHandle) == GW::GReturn::SUCCESS)
 	{
+
 		ImGui_ImplWin32_Init((HWND)windowHandle.window);
 		DRAW::imGUI imGUIcomp;
 		imGUIcomp.windowHandle = windowHandle;
 		registry.emplace<DRAW::imGUI>(display, imGUIcomp);
+
 	}
 
 	// Create a transient component to initialize the Renderer
@@ -251,13 +254,30 @@ void MainLoopBehavior(entt::registry& registry)
 		}
 		deltaTime = elapsed;
 
+
+		MSG msg;
+		while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE))
+		{
+			if (msg.message == WM_QUIT) {
+				// Mark all windows as closed, or set a flag to exit your loop
+				for (auto entity : winView)
+					registry.emplace_or_replace<APP::WindowClosed>(entity);
+				break; // exit message pump early
+			}
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
+		}
+
+
 		// TODO : Update Game
 
 		auto gameManagerView = registry.view<GAME::GameManager>();
 		for (auto entity : gameManagerView)
 		{
-			if(!registry.all_of<GAME::GameOver>(entity))
+			if (!registry.all_of<GAME::GameOver>(entity))
+			{
 				registry.patch<GAME::GameManager>(entity);
+			}
 		}
 
 		closedCount = 0;
@@ -273,18 +293,35 @@ void MainLoopBehavior(entt::registry& registry)
 	} while (winView.size() != closedCount); // exit when all windows are closed
 
 
-	auto& nodeVecView = registry.view<GAME::NodeVector>();
-	for (auto nodeVec : nodeVecView)
+	GAME::ClearNodeVector(registry);
+}
+
+ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk)
+{
+	switch (vk)
 	{
-		GAME::NodeVector& vec = registry.get<GAME::NodeVector>(nodeVec);
-
-		for (auto& nodeVector : vec.pathNodes)
-		{
-			for (auto& node : nodeVector)
-				delete node;
-
-			nodeVector.clear();
-		}
-		vec.pathNodes.clear();
+	case 'W': return ImGuiKey_W;
+	case 'A': return ImGuiKey_A;
+	case 'S': return ImGuiKey_S;
+	case 'D': return ImGuiKey_D;
+	case VK_RETURN: return ImGuiKey_Enter;
+	case VK_ESCAPE: return ImGuiKey_Escape;
+	case VK_UP: return ImGuiKey_UpArrow;
+	case VK_DOWN: return ImGuiKey_DownArrow;
+	case VK_LEFT: return ImGuiKey_LeftArrow;
+	case VK_RIGHT: return ImGuiKey_RightArrow;
+		// Add any other keys you want to support here
+	default: return ImGuiKey_None;
 	}
 }
+
+//LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+//{
+//	extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+//
+//	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
+//		return true;
+//
+//	return DefWindowProc(hWnd, msg, wParam, lParam);
+//}
+

@@ -10,10 +10,13 @@
 #endif
 #include <imgui_impl_win32.h>
 #include "imGUI_Custom.h"
+#include "../UTIL/Utilities.h"
 
 namespace DRAW
 {
 	//*** HELPER METHODS ***//
+
+	void FeedMouseToImGui(UTIL::Input& input);
 
 	VkViewport CreateViewportFromWindowDimensions(unsigned int windowWidth, unsigned int windowHeight)
 	{
@@ -434,7 +437,7 @@ namespace DRAW
 			vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
 
 			ImGuiIO& io = ImGui::GetIO();
-			io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
+			//io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
 
 			InitializeImGUI(vulkanRenderer);
 			InitializeImGuiVulkanBackend(vulkanRenderer);
@@ -530,6 +533,8 @@ namespace DRAW
 
 
 		//Starts new ImGui frame
+		auto& input = registry.ctx().get<UTIL::Input>();
+		FeedMouseToImGui(input);
 		ImGui_ImplVulkan_NewFrame();
 		ImGui_ImplWin32_NewFrame();
 		ImGui::NewFrame();
@@ -601,8 +606,9 @@ namespace DRAW
 		//
 
 		RenderScore(registry);
+
 		RenderPlayerLives(registry);
-		entt::entity player = registry.create();
+
 		RenderLoseScreen(registry);
 
 		//
@@ -650,6 +656,26 @@ namespace DRAW
 		registry.on_construct<VulkanRenderer>().connect<Construct_VulkanRenderer>();
 		registry.on_update<VulkanRenderer>().connect<Update_VulkanRenderer>();
 		registry.on_destroy<VulkanRenderer>().connect<Destroy_VulkanRenderer>();
+	}
+
+	void FeedMouseToImGui(UTIL::Input& input)
+	{
+		ImGuiIO& io = ImGui::GetIO();
+
+		// Mouse position
+		float x = 0.0f, y = 0.0f;
+		input.immediateInput.GetMousePosition(x, y);
+		io.AddMousePosEvent(x, y);
+
+		// Mouse buttons (left, right, middle)
+		float left = 0.0f, right = 0.0f, middle = 0.0f;
+		input.immediateInput.GetState(G_BUTTON_LEFT, left);
+		input.immediateInput.GetState(G_BUTTON_RIGHT, right);
+		input.immediateInput.GetState(G_BUTTON_MIDDLE, middle);
+
+		io.AddMouseButtonEvent(0, left > 0.5f);
+		io.AddMouseButtonEvent(1, right > 0.5f);
+		io.AddMouseButtonEvent(2, middle > 0.5f);
 	}
 
 } // namespace DRAW

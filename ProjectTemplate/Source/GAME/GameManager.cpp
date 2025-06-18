@@ -1429,6 +1429,24 @@ namespace GAME
 		
 	}
 
+	void ClearNodeVector(entt::registry& registry)
+	{
+		auto& nodeVecView = registry.view<GAME::NodeVector>();
+		for (auto nodeVec : nodeVecView)
+		{
+			GAME::NodeVector& vec = registry.get<GAME::NodeVector>(nodeVec);
+
+			for (auto& nodeVector : vec.pathNodes)
+			{
+				for (auto& node : nodeVector)
+					delete node;
+
+				nodeVector.clear();
+			}
+			vec.pathNodes.clear();
+		}
+	}
+
 	
 
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
