@@ -159,57 +159,10 @@ using namespace GAME;
 
             GAME::ClearNodeVector(registry);
 
-            // Reload config and reinitialize entities
-            auto config = registry.ctx().get<UTIL::Config>().gameConfig;
-            DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
-
-            auto player = registry.create();
-            GAME::InitializeGameEntity(registry, player, "Player");
-            GAME::Player playerComp;
-            playerComp.attackCooldown = (*config)["Player"]["firerate"].as<float>();
-            playerComp.speed = (*config)["Player"]["speed"].as<float>();
-            registry.emplace<GAME::Player>(player, playerComp);
-            GAME::Health health{ (*config)["Player"]["hitpoints"].as<int>() };
-            registry.emplace<GAME::Health>(player, health);
-            GAME::HoseWeapon hose;
-            hose.maxLength = (*config)["HoseSeg"]["maxLength"].as<int>();
-            hose.extendInterval = (*config)["HoseSeg"]["extendInterval"].as<float>();
-            registry.emplace<GAME::HoseWeapon>(player, hose);
-            registry.emplace<GAME::Score>(player);
-
-            // Enemy 1
-            auto enemy1 = registry.create();
-            GAME::InitializeGameEntity(registry, enemy1, "Enemy1");
-            registry.emplace<GAME::Enemy>(enemy1, GAME::Enemy{ 1, (*config)["Enemy1"]["killPoints"].as<int>() });
-            GAME::InitializeEnemy(registry, enemy1);
-            registry.emplace<GAME::Shatters>(enemy1, GAME::Shatters{
-                (*config)["Enemy1"]["initialShatterCount"].as<int>(),
-                (*config)["Enemy1"]["shatterAmount"].as<int>(),
-                (*config)["Enemy1"]["shatterScale"].as<float>()
-                });
-
-            // Enemy 2
-            auto enemy2 = registry.create();
-            GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-            registry.emplace<GAME::Enemy>(enemy2, GAME::Enemy{ 2, (*config)["Enemy2"]["killPoints"].as<int>() });
-            GAME::InitializeEnemy(registry, enemy2);
-            registry.emplace<GAME::Shatters>(enemy2, GAME::Shatters{
-                (*config)["Enemy2"]["initialShatterCount"].as<int>(),
-                (*config)["Enemy2"]["shatterAmount"].as<int>(),
-                (*config)["Enemy2"]["shatterScale"].as<float>()
-                });
-
-            // Reload level
-            float spacing = 5.0f;
-            auto layout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
-            GAME::InitializeFromLayout(registry, layout, spacing);
-            GAME::InitializeNodes(registry, layout, spacing);
-
-            auto& t1 = registry.get<GAME::Transform>(enemy1);
-            t1.objectTransform.row4.x = -25; t1.objectTransform.row4.z = 15;
-
-            auto& t2 = registry.get<GAME::Transform>(enemy2);
-            t2.objectTransform.row4.x = -30; t2.objectTransform.row4.z = -22;
+            // Restart at level 1 with default tile spacing
+            GAME::Level level;
+			level.currentLevel = 1;
+            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f); 
         }
 
         ImGui::End();
