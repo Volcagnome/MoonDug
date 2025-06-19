@@ -20,7 +20,6 @@ void GraphicsBehavior(entt::registry& registry);
 void GameplayBehavior(entt::registry& registry);
 void MainLoopBehavior(entt::registry& registry);
 ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk);
-void SetupGameLevels(entt::registry& registry, int currentlevel, float tileSpacing);
 //LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 // Architecture is based on components/entities pushing updates to other components/entities (via "patch" function)
@@ -159,53 +158,6 @@ void GameplayBehavior(entt::registry& registry)
 	registry.emplace<GAME::GameState>(stateEntity);
 
 
-	//Initialize Player
-	auto player = registry.create();
-	GAME::InitializeGameEntity(registry, player, "Player");
-	GAME::Player playerComp;
-	playerComp.attackCooldown = (*config).at("Player").at("firerate").as<float>();
-	playerComp.speed = (*config).at("Player").at("speed").as<float>();
-	registry.emplace<GAME::Player>(player, playerComp);
-	GAME::Health playerHealth;
-	playerHealth.hp = (*config).at("Player").at("hitpoints").as<int>();
-	registry.emplace<GAME::Health>(player, playerHealth);
-	GAME::HoseWeapon playerHose;
-	playerHose.maxLength = (*config).at("HoseSeg").at("maxLength").as<int>();
-	playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
-	registry.emplace<GAME::HoseWeapon>(player, playerHose);
-	registry.emplace<GAME::Score>(player);
-
-	////Initialize Enemy
-	//auto enemy = registry.create();
-	//GAME::InitializeGameEntity(registry, enemy, "Enemy1");
-	//GAME::Enemy enemyComp;
-	//enemyComp.enemyType = 1;
-	//enemyComp.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
-	//registry.emplace<GAME::Enemy>(enemy, enemyComp);
-
-	//GAME::InitializeEnemy(registry, enemy);
-	//GAME::Shatters enemyShatter;
-	//enemyShatter.initialShatterCount = (*config).at("Enemy1").at("initialShatterCount").as<int>();
-	//enemyShatter.shatterAmount = (*config).at("Enemy1").at("shatterAmount").as<int>();
-	//enemyShatter.shatterScale = (*config).at("Enemy1").at("shatterScale").as<float>();
-	//registry.emplace<GAME::Shatters>(enemy, enemyShatter);
-
-	////Initialize Enemy2
-	//auto enemy2 = registry.create();
-	//GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-	//GAME::Enemy enemyComp2;
-	//enemyComp2.enemyType = 2;
-	//enemyComp2.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-	//registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
-
-	//GAME::InitializeEnemy(registry, enemy2);
-	//GAME::Shatters enemyShatter2;
-	//enemyShatter2.initialShatterCount = (*config).at("Enemy2").at("initialShatterCount").as<int>();
-	//enemyShatter2.shatterAmount = (*config).at("Enemy2").at("shatterAmount").as<int>();
-	//enemyShatter2.shatterScale = (*config).at("Enemy2").at("shatterScale").as<float>();
-	//registry.emplace<GAME::Shatters>(enemy2, enemyShatter2);
-
-
 	//Initialize Game Manager
 	float tileSpacing = 5.0f;
 	auto gameManager = registry.create();
@@ -214,20 +166,9 @@ void GameplayBehavior(entt::registry& registry)
 	nodeVec.tileSpacing = tileSpacing;
 	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
 
-	//Loading the Level temp setup for proper testing.
-	/*std::vector<std::vector<GAME::PathNode*>> Level2Layout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
-	GAME::InitializeFromLayout(registry, Level2Layout, tileSpacing);
-	GAME::InitializeNodes(registry, Level2Layout, tileSpacing);
-	GAME::Transform& Enemy1trans = registry.get<GAME::Transform>(enemy);
-	Enemy1trans.objectTransform.row4.x = -25;
-	Enemy1trans.objectTransform.row4.z = 15;
-	GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
-	Enemy2trans.objectTransform.row4.x = -30;
-	Enemy2trans.objectTransform.row4.z = -22;*/
-
 	GAME::Level level;
 	level.currentLevel = 3;
-	SetupGameLevels(registry, level.currentLevel, tileSpacing);
+	GAME::SetupGameLevels(registry, level.currentLevel, tileSpacing);
 
 	//Prints initial score to console
 	GAME::AddScoreAndPrint(registry, 0);
@@ -323,153 +264,6 @@ ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk)
 	}
 }
 
-void SetupGameLevels(entt::registry& registry, int currentlevel, float tileSpacing)
-{
-	std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-	DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
-	std::vector<std::vector<GAME::PathNode*>> levelLayout;
-
-
-	switch (currentlevel)
-	{
-	case 1: //loads level 1
-	{
-		levelLayout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
-		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
-		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
-
-		//Initialize Enemy
-		auto enemy = registry.create();
-		GAME::InitializeGameEntity(registry, enemy, "Enemy1");
-		GAME::Enemy enemyComp;
-		enemyComp.enemyType = 1;
-		enemyComp.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy, enemyComp);
-		GAME::InitializeEnemy(registry, enemy);
-
-		//Initialize Enemy2
-		auto enemy2 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-		GAME::Enemy enemyComp2;
-		enemyComp2.enemyType = 2;
-		enemyComp2.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
-		GAME::InitializeEnemy(registry, enemy2);
-
-		GAME::Transform& Enemy1trans = registry.get<GAME::Transform>(enemy);
-		Enemy1trans.objectTransform.row4.x = 30;
-		Enemy1trans.objectTransform.row4.z = 15;
-		GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
-		Enemy2trans.objectTransform.row4.x = -30;
-		Enemy2trans.objectTransform.row4.z = -22;
-		break;
-	}
-	case 2: //loads level 2
-	{
-		levelLayout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
-		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
-		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
-
-		//Initialize Enemy
-		auto enemy = registry.create();
-		GAME::InitializeGameEntity(registry, enemy, "Enemy1");
-		GAME::Enemy enemyComp;
-		enemyComp.enemyType = 1;
-		enemyComp.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy, enemyComp);
-		GAME::InitializeEnemy(registry, enemy);
-
-		//Initialize Enemy2
-		auto enemy2 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-		GAME::Enemy enemyComp2;
-		enemyComp2.enemyType = 2;
-		enemyComp2.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
-		GAME::InitializeEnemy(registry, enemy2);
-
-		//Initialize Enemy3
-		auto enemy3 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy3, "Enemy2");
-		GAME::Enemy enemyComp3;
-		enemyComp3.enemyType = 2;
-		enemyComp3.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy3, enemyComp3);
-		GAME::InitializeEnemy(registry, enemy3);
-
-		GAME::Transform& Enemy1trans = registry.get<GAME::Transform>(enemy);
-		Enemy1trans.objectTransform.row4.x = -25;
-		Enemy1trans.objectTransform.row4.z = 15;
-		GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
-		Enemy2trans.objectTransform.row4.x = -30;
-		Enemy2trans.objectTransform.row4.z = -22;
-		GAME::Transform& Enemy3trans = registry.get<GAME::Transform>(enemy3);
-		Enemy3trans.objectTransform.row4.x = 38;
-		Enemy3trans.objectTransform.row4.z = 15;
-		break;
-	}
-	case 3:
-	{
-		levelLayout = GAME::LoadLevelLayout("../Levels/Level3.txt", registry);
-		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
-		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
-
-		//Initialize Enemy
-		auto enemy = registry.create();
-		GAME::InitializeGameEntity(registry, enemy, "Enemy1");
-		GAME::Enemy enemyComp;
-		enemyComp.enemyType = 1;
-		enemyComp.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy, enemyComp);
-		GAME::InitializeEnemy(registry, enemy);
-
-		//Initialize Enemy2
-		auto enemy2 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy2, "Enemy2");
-		GAME::Enemy enemyComp2;
-		enemyComp2.enemyType = 2;
-		enemyComp2.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy2, enemyComp2);
-		GAME::InitializeEnemy(registry, enemy2);
-
-		//Initialize Enemy3
-		auto enemy3 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy3, "Enemy2");
-		GAME::Enemy enemyComp3;
-		enemyComp3.enemyType = 2;
-		enemyComp3.killPoints = (*config).at("Enemy2").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy3, enemyComp3);
-		GAME::InitializeEnemy(registry, enemy3);
-
-		//Initialize Enemy4
-		auto enemy4 = registry.create();
-		GAME::InitializeGameEntity(registry, enemy4, "Enemy1");
-		GAME::Enemy enemyComp4;
-		enemyComp4.enemyType = 1;
-		enemyComp4.killPoints = (*config).at("Enemy1").at("killPoints").as<int>();
-		registry.emplace<GAME::Enemy>(enemy4, enemyComp4);
-		GAME::InitializeEnemy(registry, enemy4);
-
-		GAME::Transform& Enemy1trans = registry.get<GAME::Transform>(enemy3);
-		Enemy1trans.objectTransform.row4.x = -35;
-		Enemy1trans.objectTransform.row4.z = 20;
-		GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
-		Enemy2trans.objectTransform.row4.x = 30;
-		Enemy2trans.objectTransform.row4.z = -22;
-		GAME::Transform& Enemy3trans = registry.get<GAME::Transform>(enemy);
-		Enemy3trans.objectTransform.row4.x = 35;
-		Enemy3trans.objectTransform.row4.z = 15;
-		GAME::Transform& Enemy4trans = registry.get<GAME::Transform>(enemy4);
-		Enemy4trans.objectTransform.row4.x = -35;
-		Enemy4trans.objectTransform.row4.z = -22;
-
-		break;
-	}
-	default:
-		break;
-	}
-
-}
 
 
 //LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)

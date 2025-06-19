@@ -111,5 +111,7 @@ namespace GAME
 		float shatterScale;
 	};
 
+	//testing declaration
+	void SetupGameLevels(entt::registry& registry, int currentlevel, float tileSpacing);
 }// namespace GAME
 #endif // !GAME_COMPONENTS_H_
