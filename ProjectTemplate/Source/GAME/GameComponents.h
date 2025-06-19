@@ -97,6 +97,12 @@ namespace GAME
 		bool showLoseScreen = false;
 	};
 
+	//Levels
+	struct Level
+	{
+		int currentLevel;
+	};
+
 	//***Deprecated***
 	struct Shatters
 	{
