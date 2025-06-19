@@ -21,7 +21,7 @@ namespace GAME
 	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b);
 	void AddScoreAndPrint(entt::registry& registry, int points);
 	void KillEnemy(entt::registry& registry, entt::entity& enemy);
-	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned);
+	void SpawnCheeseIfReady(entt::registry&);
 	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime);
 	
 	//Level initialization

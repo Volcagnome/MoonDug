@@ -104,6 +104,7 @@ namespace GAME
 	{
 		int currentLevel;
 		bool isWon = false;
+		std::set<int> cheeseSpawnedThresholds;
 	};
 	//***Deprecated***
 	struct Shatters

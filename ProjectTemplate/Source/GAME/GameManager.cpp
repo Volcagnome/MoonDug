@@ -81,6 +81,7 @@ namespace GAME
 				GAME::ClearNodeVector(registry);
 
 				level.currentLevel++;
+				level.cheeseSpawnedThresholds.clear();
 				GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
 			}
 			else if (level.currentLevel = 3)
@@ -118,7 +119,6 @@ namespace GAME
 			}
 		}
 
-
 		////Handle enemy shattering
 		auto shatterView = registry.view<Enemy, Health>();
 
@@ -152,7 +152,7 @@ namespace GAME
 		}
 
 		// After incrementing enemiesKilled, call:
-		SpawnCheeseIfReady(registry, enemiesKilled, cheeseSpawned);
+		SpawnCheeseIfReady(registry);
 
 		auto enemyView = registry.view<Enemy>();
 		for (auto enemy : enemyView)
@@ -1500,33 +1500,48 @@ namespace GAME
 
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
-	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
-	{
-		if (!cheeseSpawned && enemiesKilled >= 1) {
-			auto cheese = registry.create();
-			GAME::InitializeGameEntity(registry, cheese, "Collectible");
+	void SpawnCheeseIfReady(entt::registry& registry) {
+		static const std::vector<int> thresholds = { 100, 300 };
 
-			// Find player position
-			auto playerView = registry.view<GAME::Player, GAME::Transform>();
-			GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
-			auto playerIt = playerView.begin();
-			if (playerIt != playerView.end()) {
-				auto playerEntity = *playerIt;
-				const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-				playerPos = playerTransform.objectTransform.row4;
+		auto levelView = registry.view<GAME::Level>();
+		if (levelView.empty()) return;
+		auto levelEntity = *levelView.begin();
+		auto& level = levelView.get<GAME::Level>(levelEntity);
+
+		// Find player's score
+		int playerScore = 0;
+		auto playerView = registry.view<GAME::Player, GAME::Score>();
+		for (auto player : playerView) {
+			playerScore = registry.get<GAME::Score>(player).value;
+			break;
+		}
+
+		for (int threshold : thresholds) {
+			if (playerScore >= threshold && level.cheeseSpawnedThresholds.find(threshold) == level.cheeseSpawnedThresholds.end()) {
+				// Spawn cheese near player
+				auto cheese = registry.create();
+				GAME::InitializeGameEntity(registry, cheese, "Collectible");
+
+				GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
+				if (playerView.begin() != playerView.end()) {
+					auto playerEntity = *playerView.begin();
+					const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+					playerPos = playerTransform.objectTransform.row4;
+				}
+
+				if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
+					t->objectTransform.row4.x = playerPos.x + 2.0f;
+					t->objectTransform.row4.y = playerPos.y;
+					t->objectTransform.row4.z = playerPos.z;
+				}
+
+				registry.emplace<GAME::Cheese>(cheese);
+				registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // Or whatever cheese is worth
+				registry.emplace<GAME::Lifetime>(cheese, GAME::Lifetime{ 3.0f });
+
+				level.cheeseSpawnedThresholds.insert(threshold); // Mark this threshold as triggered
+				std::cout << "Cheese spawned at " << threshold << " points on level " << level.currentLevel << "!\n";
 			}
-
-			// Place cheese near player
-			if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
-				t->objectTransform.row4.x = playerPos.x + 2.0f;
-				t->objectTransform.row4.y = playerPos.y;
-				t->objectTransform.row4.z = playerPos.z;
-			}
-
-			registry.emplace<GAME::Cheese>(cheese);
-			registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // 300 points!
-			registry.emplace<Lifetime>(cheese, Lifetime{ 3.0f });
-			cheeseSpawned = true;
 		}
 	}
 
