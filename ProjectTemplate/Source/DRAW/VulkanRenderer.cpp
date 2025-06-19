@@ -633,7 +633,7 @@ namespace DRAW
 
 			// UI rendering functions for gameplay
 			RenderScore(registry);
-			//RenderPlayerLives(registry);
+			RenderPlayerLives(registry);
 			RenderLoseScreen(registry);
 		}
 
