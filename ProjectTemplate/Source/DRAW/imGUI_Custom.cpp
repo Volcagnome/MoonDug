@@ -6,6 +6,7 @@
 #include "../GAME/GameManager.h"
 #include "../UTIL/GameConfig.h"
 #include "../UTIL/Utilities.h"
+#include "../GAME/GameStates.h"
 #include "../DRAW/DrawComponents.h"
 #include <iomanip>
 #include <sstream>
@@ -93,11 +94,11 @@ using namespace GAME;
     void RenderLoseScreen(entt::registry& registry)
     {
         // Access GameState component
-        auto stateView = registry.view<GAME::GameState>();
+        auto stateView = registry.view<GAME::StateCheck>();
         if (stateView.empty()) return;
 
         auto stateEntity = *stateView.begin();
-        GAME::GameState& state = stateView.get<GAME::GameState>(stateEntity);
+        GAME::StateCheck& state = stateView.get<GAME::StateCheck>(stateEntity);
 
         if (!state.showLoseScreen)
             return;
@@ -148,26 +149,25 @@ using namespace GAME;
         {
             state.showLoseScreen = false;
 
-            // Remove GameOver tag
-            for (auto e : registry.view<GAME::GameOver>())
-                registry.remove<GAME::GameOver>(e);
-
-            // Clear enemies, tiles, and player
+            for (auto e : registry.view<GAME::GameOver>()) registry.remove<GAME::GameOver>(e);
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
 
             GAME::ClearNodeVector(registry);
 
-            //Get the level component and reset back to 1
-			auto levelView = registry.view<GAME::Level>();
-			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
-			level.currentLevel = 1;
-            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f); 
+            auto levelView = registry.view<GAME::Level>();
+            GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
+            level.currentLevel = 1;
+            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
         }
 
-
-
+        ImGui::Spacing();
+        if (ImGui::Button("Quit Game"))
+        {
+            GameStates::currentState = GameState::PAUSED;
+            exit(0);
+        }
 
         ImGui::End();
         ImGui::PopStyleVar();
@@ -176,12 +176,11 @@ using namespace GAME;
 
     void RenderPauseScreen(entt::registry& registry)
     {
-        
-        auto stateView = registry.view<GAME::GameState>();
+        auto stateView = registry.view<GAME::StateCheck>();
         if (stateView.empty()) return;
 
         auto stateEntity = *stateView.begin();
-        GAME::GameState& state = stateView.get<GAME::GameState>(stateEntity);
+        GAME::StateCheck& state = stateView.get<GAME::StateCheck>(stateEntity);
 
         if (!state.isPaused)
             return;
@@ -204,14 +203,21 @@ using namespace GAME;
         ImGui::Text("PAUSED");
 
         ImGui::SetWindowFontScale(1.5f);
+
         if (ImGui::Button("Resume"))
         {
+            
             for (auto e : registry.view<GAME::GameOver>())
-                registry.remove<GAME::GameOver>(e);
+            registry.remove<GAME::GameOver>(e);
             state.isPaused = false;
             std::cout << "Game resumed\n";
-
-            // Optional: Play resume sound or reset input cooldown here
+           
+        }
+        ImGui::Spacing();
+        if (ImGui::Button("Quit Game"))
+        {
+            GameStates::currentState = GameState::PAUSED;
+            exit(0);
         }
 
         ImGui::End();
@@ -219,4 +225,70 @@ using namespace GAME;
         ImGui::PopStyleColor();
     }
 
+    void RenderWinScreen(entt::registry& registry)
+    {
+        auto stateView = registry.view<GAME::Level>();
+        if (stateView.empty())
+            return;
+
+        auto stateEntity = *stateView.begin();
+        GAME::Level& state = stateView.get<GAME::Level>(stateEntity);
+
+        if (!state.isWon)
+            return;
+   
+        // ImGui overlay setup
+        ImGuiIO& io = ImGui::GetIO();
+        ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+        ImVec2 textSize = ImGui::CalcTextSize("YOU WIN!");
+        ImGui::SetNextWindowPos(ImVec2(center.x - textSize.x, center.y - textSize.y), ImGuiCond_Always);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0.8f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+
+        ImGui::Begin("WinScreen", nullptr,
+            ImGuiWindowFlags_NoDecoration |
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoMove);
+
+        ImGui::SetWindowFontScale(2.5f);
+        ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.4f, 1.0f), "YOU WIN!");
+
+        ImGui::SetWindowFontScale(1.2f);
+        ImGui::Spacing();
+
+        if (ImGui::Button("Play Again"))
+        {
+            state.isWon = false;
+
+            // Remove GameOver tag
+            for (auto e : registry.view<GAME::GameOver>())
+                registry.remove<GAME::GameOver>(e);
+
+            // Clear enemies, tiles, and player
+            for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
+            for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
+            for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
+
+            GAME::ClearNodeVector(registry);
+
+            //Get the level component and reset back to 1
+            auto levelView = registry.view<GAME::Level>();
+            GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
+            level.currentLevel = 1;
+            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
+            
+        }
+
+        ImGui::Spacing();
+        if (ImGui::Button("Quit Game"))
+        {
+            GameStates::currentState = GameState::PAUSED;
+            exit(0);
+        }
+
+        ImGui::End();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+    }
 

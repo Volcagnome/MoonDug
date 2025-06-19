@@ -61,6 +61,9 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
 		Enemy2trans.objectTransform.row4.x = -30;
 		Enemy2trans.objectTransform.row4.z = -22;
+		
+
+
 		break;
 	}
 	case 2: //loads level 2
@@ -161,7 +164,8 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		GAME::Transform& Enemy4trans = registry.get<GAME::Transform>(enemy4);
 		Enemy4trans.objectTransform.row4.x = -35;
 		Enemy4trans.objectTransform.row4.z = -22;
-
+		Level level;
+		level.isWon = true;
 		break;
 	}
 	default:

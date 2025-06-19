@@ -559,8 +559,7 @@ namespace DRAW
 
 			ImGui::Spacing();
 			if (ImGui::Button("Quit", ImVec2(200, 40))) {
-				// Set a quit flag or close the app as needed
-				// For example, you might set a global 'shouldQuit' variable here
+				exit(0);
 			}
 
 			ImGui::End();
@@ -637,6 +636,7 @@ namespace DRAW
 			RenderPlayerLives(registry);
 			RenderLoseScreen(registry);
 			RenderPauseScreen(registry);
+			RenderWinScreen(registry);
 		}
 
 		//

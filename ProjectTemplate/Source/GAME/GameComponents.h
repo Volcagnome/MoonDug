@@ -92,9 +92,10 @@ namespace GAME
 		Direction patrolDirection; 
 		float currentCooldown=0; 
 	};
-	struct GameState 
+	struct StateCheck 
 	{
 		bool showLoseScreen = false;
+		bool showWinScreen = false;
 		bool isPaused = false;
 	};
 
@@ -102,6 +103,7 @@ namespace GAME
 	struct Level
 	{
 		int currentLevel;
+		bool isWon = false;
 	};
 	//***Deprecated***
 	struct Shatters

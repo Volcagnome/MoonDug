@@ -58,10 +58,10 @@ namespace GAME
 			{
 				std::cout << "You Lose. Game over, dork";
 				registry.emplace_or_replace<GameOver>(entity);
-				auto stateView = registry.view<GAME::GameState>();
+				auto stateView = registry.view<GAME::StateCheck>();
 				if (!stateView.empty()) {
 					auto stateEntity = *stateView.begin();
-					registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+					registry.get<GAME::StateCheck>(stateEntity).showLoseScreen = true;
 				}
 			}
 		}
@@ -87,10 +87,19 @@ namespace GAME
 			{
 				std::cout << "Game Over. You win this time.";
 				registry.emplace_or_replace<GameOver>(entity);
-				auto stateView = registry.view<GAME::GameState>();
+				auto stateView = registry.view<GAME::StateCheck>();
 				if (!stateView.empty()) {
 					auto stateEntity = *stateView.begin();
-					registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+					registry.get<GAME::StateCheck>(stateEntity).showLoseScreen = true;
+				}
+				if (checkEnemyView.size() == 0) 
+				{
+					auto levelView = registry.view<GAME::Level>();
+					if (!levelView.empty()) {
+						auto levelEntity = *levelView.begin();
+						auto& level = levelView.get<GAME::Level>(levelEntity);
+						level.isWon = true;
+					}
 				}
 			}
 		}
@@ -102,10 +111,10 @@ namespace GAME
 			std::cout << "Pause triggered by 'P' key\n";
 			registry.emplace_or_replace<GameOver>(entity);
 
-			auto stateView = registry.view<GAME::GameState>();
+			auto stateView = registry.view<GAME::StateCheck>();
 			if (!stateView.empty()) {
 				auto stateEntity = *stateView.begin();
-				registry.get<GAME::GameState>(stateEntity).isPaused = true;
+				registry.get<GAME::StateCheck>(stateEntity).isPaused = true;
 			}
 		}
 
