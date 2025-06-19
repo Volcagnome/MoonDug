@@ -11,6 +11,7 @@
 #include <imgui_impl_win32.h>
 #include "imGUI_Custom.h"
 #include "../UTIL/Utilities.h"
+#include "../GAME/GameStates.h"
 
 namespace DRAW
 {
@@ -437,7 +438,7 @@ namespace DRAW
 			vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
 
 			ImGuiIO& io = ImGui::GetIO();
-			//io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
+			io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
 
 			InitializeImGUI(vulkanRenderer);
 			InitializeImGuiVulkanBackend(vulkanRenderer);
@@ -531,88 +532,114 @@ namespace DRAW
 
 		vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanRenderer.pipeline);
 
-
-		//Starts new ImGui frame
+		// Starts new ImGui frame
 		auto& input = registry.ctx().get<UTIL::Input>();
 		FeedMouseToImGui(input);
 		ImGui_ImplVulkan_NewFrame();
 		ImGui_ImplWin32_NewFrame();
 		ImGui::NewFrame();
 
-		// Update uniform and storage buffers
-		registry.patch<VulkanUniformBuffer>(entity);
+		//
+		// ==== TITLE SCREEN UI ====
+		//
+		if (GameStates::currentState == GameState::TITLE) {
+			ImGui::SetNextWindowPos(ImVec2(200, 100), ImGuiCond_Always);
+			ImGui::Begin("TitleScreen", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
 
-		// TODO: Build draw instructions
+			ImGui::SetWindowFontScale(2.5f);
+			ImGui::TextColored(ImVec4(1, 1, 0.5, 1), "Moon Dug");
+			ImGui::SetWindowFontScale(1.0f);
+			ImGui::Spacing();
 
-		// Check for presence of the buffers first as they take a few frames before they are created
-		if (registry.all_of< VulkanVertexBuffer, VulkanIndexBuffer>(entity))
-		{
-			auto& vertexBuffer = registry.get<VulkanVertexBuffer>(entity);
-			auto& indexBuffer = registry.get<VulkanIndexBuffer>(entity);
-
-			if (vertexBuffer.buffer != VK_NULL_HANDLE && indexBuffer.buffer != VK_NULL_HANDLE)
-			{
-				VkDeviceSize offsets[] = { 0 };
-				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer.buffer, offsets);
-				vkCmdBindIndexBuffer(commandBuffer, indexBuffer.buffer, 0, VkIndexType::VK_INDEX_TYPE_UINT32);
+			if (ImGui::Button("Start Game", ImVec2(200, 40))) {
+				GameStates::currentState = GameState::PLAYING;
+				// Optionally reset/init game here
 			}
 
-			auto instances = registry.group<GeometryData>(entt::get<GPUInstance>, entt::exclude<DoNotRender>);
-			
-			instances.sort<GeometryData>([](const GeometryData& a, const GeometryData& b) {
-				return a < b;
-				});
-			
-			std::vector<GPUInstance> instanceData; 
-			std::map<GeometryData, int> drawCalls;
-
-
-			for (auto entity : instances) 
-			{
-				GeometryData& geoData = instances.get<GeometryData>(entity);
-				GPUInstance& gpuInstance = instances.get<GPUInstance>(entity);
-
-				instanceData.push_back(gpuInstance);
-
-				if (drawCalls.find(geoData) == drawCalls.end()) {
-					drawCalls[geoData] = 1;
-				}
-				else {
-					drawCalls[geoData]++;
-				}
+			ImGui::Spacing();
+			if (ImGui::Button("Quit", ImVec2(200, 40))) {
+				// Set a quit flag or close the app as needed
+				// For example, you might set a global 'shouldQuit' variable here
 			}
 
-			registry.emplace<std::vector<GPUInstance>>(entity, instanceData);
-
-			 //TODO: Update buffers here before the bind of the descriptor sets
-
-			auto& vulkanGPUInstanceBuffer = registry.get<VulkanGPUInstanceBuffer>(entity);
-			registry.patch<VulkanGPUInstanceBuffer>(entity);
-
-			vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanRenderer.pipelineLayout, 0, 1, &vulkanRenderer.descriptorSets[frame], 0, nullptr);
-
-			// TODO: Draw all the things that need drawing
-
-			int instanceOffset = 0;
-			for (auto& [geoData, instanceCount] : drawCalls)
-			{
-				vkCmdDrawIndexed(commandBuffer, geoData.indexCount, instanceCount, geoData.indexStart, geoData.vertexStart, instanceOffset);
-				instanceOffset += instanceCount;
-			}
-			
+			ImGui::End();
 		}
 
-		//UI rendering functions go here:
 		//
+		// ==== NORMAL GAME RENDERING ====
+		//
+		// Only run normal game logic if we're not on the title screen!
+		if (GameStates::currentState == GameState::PLAYING) {
+			// Update uniform and storage buffers
+			registry.patch<VulkanUniformBuffer>(entity);
 
-		RenderScore(registry);
+			// TODO: Build draw instructions
 
-		//RenderPlayerLives(registry);
+			// Check for presence of the buffers first as they take a few frames before they are created
+			if (registry.all_of<VulkanVertexBuffer, VulkanIndexBuffer>(entity))
+			{
+				auto& vertexBuffer = registry.get<VulkanVertexBuffer>(entity);
+				auto& indexBuffer = registry.get<VulkanIndexBuffer>(entity);
 
-		RenderLoseScreen(registry);
+				if (vertexBuffer.buffer != VK_NULL_HANDLE && indexBuffer.buffer != VK_NULL_HANDLE)
+				{
+					VkDeviceSize offsets[] = { 0 };
+					vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer.buffer, offsets);
+					vkCmdBindIndexBuffer(commandBuffer, indexBuffer.buffer, 0, VkIndexType::VK_INDEX_TYPE_UINT32);
+				}
+
+				auto instances = registry.group<GeometryData>(entt::get<GPUInstance>, entt::exclude<DoNotRender>);
+
+				instances.sort<GeometryData>([](const GeometryData& a, const GeometryData& b) {
+					return a < b;
+					});
+
+				std::vector<GPUInstance> instanceData;
+				std::map<GeometryData, int> drawCalls;
+
+				for (auto entity : instances)
+				{
+					GeometryData& geoData = instances.get<GeometryData>(entity);
+					GPUInstance& gpuInstance = instances.get<GPUInstance>(entity);
+
+					instanceData.push_back(gpuInstance);
+
+					if (drawCalls.find(geoData) == drawCalls.end()) {
+						drawCalls[geoData] = 1;
+					}
+					else {
+						drawCalls[geoData]++;
+					}
+				}
+
+				registry.emplace<std::vector<GPUInstance>>(entity, instanceData);
+
+				// TODO: Update buffers here before the bind of the descriptor sets
+
+				auto& vulkanGPUInstanceBuffer = registry.get<VulkanGPUInstanceBuffer>(entity);
+				registry.patch<VulkanGPUInstanceBuffer>(entity);
+
+				vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanRenderer.pipelineLayout, 0, 1, &vulkanRenderer.descriptorSets[frame], 0, nullptr);
+
+				// TODO: Draw all the things that need drawing
+
+				int instanceOffset = 0;
+				for (auto& [geoData, instanceCount] : drawCalls)
+				{
+					vkCmdDrawIndexed(commandBuffer, geoData.indexCount, instanceCount, geoData.indexStart, geoData.vertexStart, instanceOffset);
+					instanceOffset += instanceCount;
+				}
+			}
+
+			// UI rendering functions for gameplay
+			RenderScore(registry);
+			//RenderPlayerLives(registry);
+			RenderLoseScreen(registry);
+		}
 
 		//
-		//but before this other stuff vv
+		// ==== END IMGUI FRAME ====
+		//
 		ImGui::Render();
 		ImDrawData* draw_data = ImGui::GetDrawData();
 		ImGui_ImplVulkan_RenderDrawData(draw_data, commandBuffer);
