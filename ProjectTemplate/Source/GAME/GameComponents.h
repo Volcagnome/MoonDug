@@ -95,6 +95,7 @@ namespace GAME
 	struct GameState 
 	{
 		bool showLoseScreen = false;
+		bool isPaused = false;
 	};
 
 	//Levels

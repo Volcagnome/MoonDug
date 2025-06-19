@@ -254,6 +254,7 @@ ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk)
 	case 'A': return ImGuiKey_A;
 	case 'S': return ImGuiKey_S;
 	case 'D': return ImGuiKey_D;
+	case 'P': return ImGuiKey_P;
 	case VK_RETURN: return ImGuiKey_Enter;
 	case VK_ESCAPE: return ImGuiKey_Escape;
 	case VK_UP: return ImGuiKey_UpArrow;

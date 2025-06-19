@@ -166,6 +166,54 @@ using namespace GAME;
             GAME::SetupGameLevels(registry, level.currentLevel, 5.0f); 
         }
 
+
+
+
+        ImGui::End();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+    }
+
+    void RenderPauseScreen(entt::registry& registry)
+    {
+        
+        auto stateView = registry.view<GAME::GameState>();
+        if (stateView.empty()) return;
+
+        auto stateEntity = *stateView.begin();
+        GAME::GameState& state = stateView.get<GAME::GameState>(stateEntity);
+
+        if (!state.isPaused)
+            return;
+
+        // ImGui overlay setup
+        ImGuiIO& io = ImGui::GetIO();
+        ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+        ImVec2 textSize = ImGui::CalcTextSize("PAUSED");
+        ImGui::SetNextWindowPos(ImVec2(center.x - textSize.x, center.y - textSize.y), ImGuiCond_Always);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0.75f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+
+        ImGui::Begin("PauseScreen", nullptr,
+            ImGuiWindowFlags_NoDecoration |
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoMove);
+
+        ImGui::SetWindowFontScale(2.8f);
+        ImGui::Text("PAUSED");
+
+        ImGui::SetWindowFontScale(1.5f);
+        if (ImGui::Button("Resume"))
+        {
+            for (auto e : registry.view<GAME::GameOver>())
+                registry.remove<GAME::GameOver>(e);
+            state.isPaused = false;
+            std::cout << "Game resumed\n";
+
+            // Optional: Play resume sound or reset input cooldown here
+        }
+
         ImGui::End();
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();

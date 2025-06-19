@@ -95,6 +95,21 @@ namespace GAME
 			}
 		}
 
+		auto& input = registry.ctx().get<UTIL::Input>();
+		float P_KeyState = 0;
+		input.immediateInput.GetState(G_KEY_P, P_KeyState);
+		if (P_KeyState == 1) {
+			std::cout << "Pause triggered by 'P' key\n";
+			registry.emplace_or_replace<GameOver>(entity);
+
+			auto stateView = registry.view<GAME::GameState>();
+			if (!stateView.empty()) {
+				auto stateEntity = *stateView.begin();
+				registry.get<GAME::GameState>(stateEntity).isPaused = true;
+			}
+		}
+
+
 		////Handle enemy shattering
 		auto shatterView = registry.view<Enemy, Health>();
 
