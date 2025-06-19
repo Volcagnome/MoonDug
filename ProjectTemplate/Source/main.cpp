@@ -167,7 +167,8 @@ void GameplayBehavior(entt::registry& registry)
 	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
 
 	GAME::Level level;
-	level.currentLevel = 3;
+	level.currentLevel = 1;
+	registry.emplace<GAME::Level>(gameManager, level);
 	GAME::SetupGameLevels(registry, level.currentLevel, tileSpacing);
 
 	//Prints initial score to console

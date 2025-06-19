@@ -69,12 +69,29 @@ namespace GAME
 		auto checkEnemyView = registry.view<Enemy>();
 		if (checkEnemyView.size() == 0)
 		{
-			std::cout << "Game Over. You win this time.";
-			registry.emplace_or_replace<GameOver>(entity);
-			auto stateView = registry.view<GAME::GameState>();
-			if (!stateView.empty()) {
-				auto stateEntity = *stateView.begin();
-				registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+			
+			auto levelView = registry.view<Level>();
+			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
+			if (level.currentLevel < 3) 
+			{
+				for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
+				for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
+				for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
+
+				GAME::ClearNodeVector(registry);
+
+				level.currentLevel++;
+				GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
+			}
+			else if (level.currentLevel = 3)
+			{
+				std::cout << "Game Over. You win this time.";
+				registry.emplace_or_replace<GameOver>(entity);
+				auto stateView = registry.view<GAME::GameState>();
+				if (!stateView.empty()) {
+					auto stateEntity = *stateView.begin();
+					registry.get<GAME::GameState>(stateEntity).showLoseScreen = true;
+				}
 			}
 		}
 

@@ -102,7 +102,6 @@ namespace GAME
 	{
 		int currentLevel;
 	};
-
 	//***Deprecated***
 	struct Shatters
 	{

@@ -159,8 +159,9 @@ using namespace GAME;
 
             GAME::ClearNodeVector(registry);
 
-            // Restart at level 1 with default tile spacing
-            GAME::Level level;
+            //Get the level component and reset back to 1
+			auto levelView = registry.view<GAME::Level>();
+			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
 			level.currentLevel = 1;
             GAME::SetupGameLevels(registry, level.currentLevel, 5.0f); 
         }
