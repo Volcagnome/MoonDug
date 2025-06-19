@@ -1238,76 +1238,76 @@ namespace GAME
 	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy)
 	{
 
-			//If enemy is currentlly inflated, skips pathfinding
-			Inflation infl = registry.get<Inflation>(enemy);
-			if (infl.inflationLevel > 0)
-				return;
+		//If enemy is currentlly inflated, skips pathfinding
+		Inflation infl = registry.get<Inflation>(enemy);
+		if (infl.inflationLevel > 0)
+			return;
 
-			Path& pathComp = registry.get<Path>(enemy);
+		Path& pathComp = registry.get<Path>(enemy);
 
-			//Attempts to find a path to the player
-			std::vector<PathNode*> toPlayer = GetPathToNode(registry, GetPlayerNode(registry), enemy);
+		//Attempts to find a path to the player
+		std::vector<PathNode*> toPlayer = GetPathToNode(registry, GetPlayerNode(registry), enemy);
 
-			//If not empty, sets current destination to the world position of the first node of the path vector
-			if (!toPlayer.empty())
-			{
-				pathComp.path = toPlayer;
-				pathComp.currentDest = pathComp.path[0]->position;
+		//If not empty, sets current destination to the world position of the first node of the path vector
+		if (!toPlayer.empty())
+		{
+			pathComp.path = toPlayer;
+			pathComp.currentDest = pathComp.path[0]->position;
 
-				return;
-			}
+			return;
+		}
 	
-			auto& transform = registry.get<Transform>(enemy);
-			PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, transform.objectTransform.row4));
+		auto& transform = registry.get<Transform>(enemy);
+		PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, transform.objectTransform.row4));
 
-			if (!registry.any_of<Patrol>(enemy)) 
+		if (!registry.any_of<Patrol>(enemy)) 
+		{
+			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+			Enemy enemyComp = registry.get<Enemy>(enemy);
+
+			Patrol patrolComp;
+			patrolComp.currentCooldown = (*config).at("CommonEnemyStats").at("patrolCooldown").as<float>();
+
+			GetPatrolDirection(registry, enemyNode, patrolComp);
+			GetPatrolDestination(registry, enemyNode, patrolComp);
+
+			if (patrolComp.patrolDestination != nullptr) 
 			{
-				std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-				Enemy enemyComp = registry.get<Enemy>(enemy);
+				registry.emplace<Patrol>(enemy, patrolComp);
+				auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
+				pathComp.path = patrolPath;
+				pathComp.currentDest = patrolPath[0]->position;
+			}
+		}
+		else
+		{
+			auto& patrolComp = registry.get<Patrol>(enemy);
 
-				Patrol patrolComp;
-				patrolComp.currentCooldown = (*config).at("CommonEnemyStats").at("patrolCooldown").as<float>();
+			if (patrolComp.currentCooldown > 0)
+			{
+				patrolComp.currentCooldown -= deltaTime;
 
-				GetPatrolDirection(registry, enemyNode, patrolComp);
-				GetPatrolDestination(registry, enemyNode, patrolComp);
-
-				if (patrolComp.patrolDestination != nullptr) 
+				if (pathComp.path.empty())
 				{
-					registry.emplace<Patrol>(enemy, patrolComp);
+					//Arrived at patrol destination
+					patrolComp.patrolDirection = static_cast<Patrol::Direction>(-1 * patrolComp.patrolDirection);
+
+					GetPatrolDestination(registry, enemyNode, patrolComp);
 					auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
-					pathComp.path = patrolPath;
-					pathComp.currentDest = patrolPath[0]->position;
+
+					if (!patrolPath.empty())
+					{
+						pathComp.path = patrolPath;
+
+						if(!patrolPath.empty())
+							pathComp.currentDest = patrolPath[0]->position;
+					}
 				}
 			}
 			else
 			{
-				auto& patrolComp = registry.get<Patrol>(enemy);
-
-				if (patrolComp.currentCooldown > 0)
-				{
-					patrolComp.currentCooldown -= deltaTime;
-
-					if (pathComp.path.empty())
-					{
-						//Arrived at patrol destination
-						patrolComp.patrolDirection = static_cast<Patrol::Direction>(-1 * patrolComp.patrolDirection);
-
-						GetPatrolDestination(registry, enemyNode, patrolComp);
-						auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
-
-						if (!patrolPath.empty())
-						{
-							pathComp.path = patrolPath;
-
-							if(!patrolPath.empty())
-								pathComp.currentDest = patrolPath[0]->position;
-						}
-					}
-				}
-				else
-				{
-					registry.emplace_or_replace<Ghost>(enemy);
-				}
+				registry.emplace_or_replace<Ghost>(enemy);
+			}
 			
 		}
 	}
@@ -1490,7 +1490,7 @@ namespace GAME
 	}
 
 	
-
+	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry, int enemiesKilled, bool& cheeseSpawned)
 	{
 		if (!cheeseSpawned && enemiesKilled >= 1) {

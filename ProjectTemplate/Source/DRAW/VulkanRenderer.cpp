@@ -438,7 +438,8 @@ namespace DRAW
 			vulkanRenderer.vlkSurface.GetRenderPass((void**)&vulkanRenderer.renderPass);
 
 			ImGuiIO& io = ImGui::GetIO();
-			io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
+			//io.Fonts->AddFontFromFileTTF("DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
+			io.Fonts->AddFontFromFileTTF("../Font/DejaVuSans.ttf", 24.0f, NULL, io.Fonts->GetGlyphRangesDefault());
 
 			InitializeImGUI(vulkanRenderer);
 			InitializeImGuiVulkanBackend(vulkanRenderer);
