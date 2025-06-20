@@ -122,7 +122,6 @@ using namespace GAME;
             const GAME::Health& health = view.get<GAME::Health>(entity);
             if (health.hp <= 0)
             {
-                
                 playerIsDead = true;
                 break;
             }
@@ -162,8 +161,13 @@ using namespace GAME;
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
-
+            GAME::CancelHose(registry);
             GAME::ClearNodeVector(registry);
+
+            auto scoreView = registry.view<Score, GameManager>();
+            auto scoreEntity = *scoreView.begin();
+            Score& score = scoreView.get<Score>(scoreEntity);
+            score.value = 0;
 
             auto levelView = registry.view<GAME::Level>();
             GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
@@ -182,6 +186,11 @@ using namespace GAME;
         ImGui::Spacing();
         if (ImGui::Button("High Scores", ImVec2(200, 40))) {
             GameStates::currentState = GameState::HIGHSCORES;
+
+            auto scoreView = registry.view<Score, GameManager>();
+            auto scoreEntity = *scoreView.begin();
+            Score& score = scoreView.get<Score>(scoreEntity);
+            score.value = 0;
         }
 
         ImGui::End();
@@ -280,13 +289,18 @@ using namespace GAME;
             // Remove GameOver tag
             for (auto e : registry.view<GAME::GameOver>())
                 registry.remove<GAME::GameOver>(e);
-
+            GAME::CancelHose(registry);
             // Clear enemies, tiles, and player
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
-
+			
             GAME::ClearNodeVector(registry);
+
+            auto scoreView = registry.view<Score, GameManager>();
+            auto scoreEntity = *scoreView.begin();
+            Score& score = scoreView.get<Score>(scoreEntity);
+            score.value = 0;
 
             //Get the level component and reset back to 1
             auto levelView = registry.view<GAME::Level>();
