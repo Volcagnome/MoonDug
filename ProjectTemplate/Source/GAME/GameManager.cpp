@@ -1102,19 +1102,28 @@ namespace GAME
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry) {
-		static const std::vector<int> thresholds = { 100, 300 };
+		static const std::vector<int> thresholds = { 100, 600, 1200, 1900 };
 
 		auto levelView = registry.view<GAME::Level>();
 		if (levelView.empty()) return;
 		auto levelEntity = *levelView.begin();
 		auto& level = levelView.get<GAME::Level>(levelEntity);
 
-		// Find player's score
+		// Get score from GameManager (not Player)
 		int playerScore = 0;
-		auto playerView = registry.view<GAME::Player, GAME::Score>();
-		for (auto player : playerView) {
-			playerScore = registry.get<GAME::Score>(player).value;
+		auto scoreView = registry.view<GAME::Score, GAME::GameManager>();
+		for (auto manager : scoreView) {
+			playerScore = registry.get<GAME::Score>(manager).value;
 			break;
+		}
+
+		// Find player position as before
+		GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
+		auto playerView = registry.view<GAME::Player, GAME::Transform>();
+		if (playerView.begin() != playerView.end()) {
+			auto playerEntity = *playerView.begin();
+			const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+			playerPos = playerTransform.objectTransform.row4;
 		}
 
 		for (int threshold : thresholds) {
@@ -1122,13 +1131,6 @@ namespace GAME
 				// Spawn cheese near player
 				auto cheese = registry.create();
 				GAME::InitializeGameEntity(registry, cheese, "Collectible");
-
-				GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
-				if (playerView.begin() != playerView.end()) {
-					auto playerEntity = *playerView.begin();
-					const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-					playerPos = playerTransform.objectTransform.row4;
-				}
 
 				if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
 					t->objectTransform.row4.x = playerPos.x + 2.0f;
@@ -1138,7 +1140,7 @@ namespace GAME
 
 				registry.emplace<GAME::Cheese>(cheese);
 				registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // Or whatever cheese is worth
-				registry.emplace<GAME::Lifetime>(cheese, GAME::Lifetime{ 3.0f });
+				registry.emplace<GAME::Lifetime>(cheese, GAME::Lifetime{ 5.0f });
 
 				level.cheeseSpawnedThresholds.insert(threshold); // Mark this threshold as triggered
 				std::cout << "Cheese spawned at " << threshold << " points on level " << level.currentLevel << "!\n";
