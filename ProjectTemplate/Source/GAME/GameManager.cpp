@@ -1117,13 +1117,17 @@ namespace GAME
 			break;
 		}
 
-		// Find player position as before
+		// Find player position and transform
 		GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
+		GW::MATH::GMATRIXF playerTransformMatrix;
+		bool foundPlayer = false;
 		auto playerView = registry.view<GAME::Player, GAME::Transform>();
 		if (playerView.begin() != playerView.end()) {
 			auto playerEntity = *playerView.begin();
 			const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
 			playerPos = playerTransform.objectTransform.row4;
+			playerTransformMatrix = playerTransform.objectTransform;
+			foundPlayer = true;
 		}
 
 		for (int threshold : thresholds) {
@@ -1132,10 +1136,17 @@ namespace GAME
 				auto cheese = registry.create();
 				GAME::InitializeGameEntity(registry, cheese, "Collectible");
 
-				if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
-					t->objectTransform.row4.x = playerPos.x + 2.0f;
-					t->objectTransform.row4.y = playerPos.y;
-					t->objectTransform.row4.z = playerPos.z;
+				if (auto* t = registry.try_get<GAME::Transform>(cheese); foundPlayer && t) {
+					// Get player's forward vector (row2)
+					GW::MATH::GVECTORF forward = playerTransformMatrix.row2;
+					GW::MATH::GVECTORF normForward;
+					GW::MATH::GVector::NormalizeF(forward, normForward);
+
+					// Spawn cheese 2 units in front of player
+					float distance = 2.0f;
+					t->objectTransform.row4.x = playerPos.x + normForward.x * distance;
+					t->objectTransform.row4.y = playerPos.y + normForward.y * distance;
+					t->objectTransform.row4.z = playerPos.z + normForward.z * distance;
 				}
 
 				registry.emplace<GAME::Cheese>(cheese);
