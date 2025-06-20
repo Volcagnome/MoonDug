@@ -26,7 +26,7 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 	playerHose.maxLength = (*config).at("HoseSeg").at("maxLength").as<int>();
 	playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
 	registry.emplace<GAME::HoseWeapon>(player, playerHose);
-	registry.emplace<GAME::Score>(player);
+
 
 
 	switch (currentlevel)

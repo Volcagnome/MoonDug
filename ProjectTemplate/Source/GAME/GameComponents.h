@@ -25,6 +25,7 @@ namespace GAME
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
 	struct Score { int value = 0; }; // Add this to track score
+	struct HighScore { std::vector<int> scores; int maxHighScores = 10; };
 	struct Invul { float cooldown; };
 	struct Velocity { GW::MATH::GVECTORF velocity; float enemySpeed; };
 	struct Health { int hp;};
@@ -32,8 +33,6 @@ namespace GAME
 		GW::MATH::GOBBF collider;
 		GW::MATH::GMATRIXF worldTransform; 
 	};
-
-
 
 	
 	//entity LifeTime used for despawning after a set time
@@ -92,6 +91,7 @@ namespace GAME
 		Direction patrolDirection; 
 		float currentCooldown=0; 
 	};
+
 	struct StateCheck 
 	{
 		bool showLoseScreen = false;

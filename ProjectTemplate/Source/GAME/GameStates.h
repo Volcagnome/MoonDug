@@ -4,7 +4,8 @@ enum class GameState
     TITLE,
     PLAYING,
     PAUSED,
-    GAMEOVER
+    GAMEOVER,
+    HIGHSCORES
 };
 
 class GameStates

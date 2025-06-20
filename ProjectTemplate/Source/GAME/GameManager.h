@@ -1,8 +1,5 @@
 #pragma once
-
-#include "../../gateware-main/Gateware.h"
-#include "../../entt-3.13.1/single_include/entt/entt.hpp"
-
+#include "Pathfinding.h"
 
 namespace GAME
 {
@@ -23,27 +20,14 @@ namespace GAME
 	void KillEnemy(entt::registry& registry, entt::entity& enemy);
 	void SpawnCheeseIfReady(entt::registry&);
 	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime);
+	void RecordHighScore(entt::registry& registry);
+	void Reset(entt::registry& registry);
 	
+
 	//Level initialization
 	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
 	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
 	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);
-
-	//Pathfinding
-	bool ValidateNeighbor(int neighborRow, int neighborCol, int rows, int cols);
-	PathNode* CoordinatesToPathNode(entt::registry& registry, Coordinates coords);
-	GVECTORF CoordinatesToWorldPosition(entt::registry& registry, int row, int col);
-	Coordinates WorldPosToCoordinates(entt::registry& registry, GVECTORF worldPos);
-	PathNode* GetPlayerNode(entt::registry& registry);
-	NodeVector* GetNodeVector(entt::registry& registry);
-	std::vector<PathNode*>GetPathToNode(entt::registry& registry, PathNode* destination, entt::entity enemy);
-	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy);
-	void Update_EnemyVelocity(entt::registry& registry, entt::entity enemy);
-	void UpdateNodeWalkable(entt::registry& registry, Coordinates coords);
-	void GetPatrolDestination(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
-	void GetPatrolDirection(entt::registry& registry, PathNode* currentNode, Patrol& patrolComp);
-	bool CheckNeighborWalkable(NodeVector* nodeVector, PathNode* currentNode, int rowOffset, int colOffset);
-	void ClearNodeVector(entt::registry& registry);
 
 	//Sound Effects
 	void InitDigSounds();

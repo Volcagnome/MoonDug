@@ -12,6 +12,7 @@
 #include "imGUI_Custom.h"
 #include "../UTIL/Utilities.h"
 #include "../GAME/GameStates.h"
+#include "../GAME/GameComponents.h"
 
 namespace DRAW
 {
@@ -541,8 +542,8 @@ namespace DRAW
 		ImGui::NewFrame();
 
 		//
-		// ==== TITLE SCREEN UI ====
-		//
+			// ==== TITLE SCREEN UI ====
+			//
 		if (GameStates::currentState == GameState::TITLE) {
 			ImGuiIO& io = ImGui::GetIO();
 			ImVec2 windowSize = io.DisplaySize;
@@ -566,6 +567,13 @@ namespace DRAW
 			if (ImGui::Button("Quit", ImVec2(200, 40))) {
 				exit(0);
 			}
+
+			ImGui::Spacing();
+			if (ImGui::Button("High Scores", ImVec2(200, 40))) {
+				GameStates::currentState = GameState::HIGHSCORES;
+			}
+
+
 			ImGui::End();
 		}
 
@@ -636,12 +644,17 @@ namespace DRAW
 			}
 
 			// UI rendering functions for gameplay
+
 			RenderScore(registry);
 			RenderPlayerLives(registry);
 			RenderLoseScreen(registry);
 			RenderPauseScreen(registry);
 			RenderWinScreen(registry);
 		}
+
+		if(GameStates::currentState == GameState::HIGHSCORES)
+			RenderHighScores(registry);
+
 
 		//
 		// ==== END IMGUI FRAME ====

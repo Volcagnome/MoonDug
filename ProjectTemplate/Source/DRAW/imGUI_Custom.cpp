@@ -12,6 +12,7 @@
 #include <sstream>
 #include <mmsystem.h>
 #include <windows.h>
+#include "../GAME/GameStates.h"
 
 
 #pragma comment(lib, "winmm.lib")
@@ -20,7 +21,7 @@ using namespace GAME;
 
     void RenderScore(entt::registry& registry)
     {
-        auto view = registry.view<Score, Player>();
+        auto view = registry.view<Score,GameManager>();
         for (auto entity : view)
         {
             //Gets the player's Score component
@@ -103,17 +104,25 @@ using namespace GAME;
         if (!state.showLoseScreen)
             return;
 
-        // Find the dead player's score
-        auto view = registry.view<GAME::Player, GAME::Health, GAME::Score>();
-        GAME::Score finalScore{};
+        // Find the dead player
+        auto view = registry.view<GAME::Player, GAME::Health>();
         bool playerIsDead = false;
+
+        //Get Score from game manager
+        int finalScore = 0;
+        auto managerView = registry.view<Score,GameManager>();
+        for (auto manager : managerView)
+        {
+            Score score = registry.get<Score>(manager);
+            finalScore = score.value;
+        }
 
         for (auto entity : view)
         {
             const GAME::Health& health = view.get<GAME::Health>(entity);
             if (health.hp <= 0)
             {
-                finalScore = view.get<GAME::Score>(entity);
+                
                 playerIsDead = true;
                 break;
             }
@@ -141,7 +150,7 @@ using namespace GAME;
 
         ImGui::SetWindowFontScale(1.8f);
         std::stringstream ss;
-        ss << "Score: " << std::setfill('0') << std::setw(5) << finalScore.value;
+        ss << "Score: " << std::setfill('0') << std::setw(5) << finalScore;
         ImGui::Text("%s", ss.str().c_str());
 
         ImGui::SetWindowFontScale(1.2f);
@@ -162,11 +171,17 @@ using namespace GAME;
             GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
         }
 
+
         ImGui::Spacing();
         if (ImGui::Button("Quit Game"))
         {
             GameStates::currentState = GameState::PAUSED;
             exit(0);
+        }
+
+        ImGui::Spacing();
+        if (ImGui::Button("High Scores", ImVec2(200, 40))) {
+            GameStates::currentState = GameState::HIGHSCORES;
         }
 
         ImGui::End();
@@ -177,6 +192,7 @@ using namespace GAME;
     void RenderPauseScreen(entt::registry& registry)
     {
         auto stateView = registry.view<GAME::StateCheck>();
+
         if (stateView.empty()) return;
 
         auto stateEntity = *stateView.begin();
@@ -281,14 +297,80 @@ using namespace GAME;
         }
 
         ImGui::Spacing();
+        if (ImGui::Button("High Scores", ImVec2(200, 40))) {
+            GameStates::currentState = GameState::HIGHSCORES;
+        }
+
+        ImGui::Spacing();
         if (ImGui::Button("Quit Game"))
         {
             GameStates::currentState = GameState::PAUSED;
             exit(0);
         }
 
+
         ImGui::End();
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
     }
+
+    void RenderHighScores(entt::registry& registry)
+    {
+        auto managerView = registry.view<HighScore>();
+        for (auto manager : managerView)
+        {
+            HighScore highScoreComp = registry.get<HighScore>(manager);
+            std::sort(highScoreComp.scores.begin(), highScoreComp.scores.end(), std::greater<int>());
+
+            ImGuiIO& io = ImGui::GetIO();
+            ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+            ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.75f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+
+
+            ImGui::Begin("HighScoreWindow", nullptr, 
+                ImGuiWindowFlags_AlwaysAutoResize |
+                ImGuiWindowFlags_NoMove |
+                ImGuiWindowFlags_NoScrollbar |
+                ImGuiWindowFlags_NoNav |
+                ImGuiWindowFlags_NoTitleBar |
+                ImGuiWindowFlags_NoCollapse);
+
+            ImGui::SetWindowFontScale(3.0f);
+            ImVec2 titleSize = ImGui::CalcTextSize("HIGH SCORES");
+            float windowWidth = ImGui::GetWindowSize().x;
+            ImGui::SetCursorPosX((windowWidth - titleSize.x) * 0.5f);
+            ImGui::Text("HIGH SCORES");
+
+            ImGui::SetWindowFontScale(1.5f);
+            ImGui::NewLine();
+
+            for (auto& score : highScoreComp.scores)
+            {
+                std::string scoreStr = std::to_string(score);
+                ImVec2 textSize = ImGui::CalcTextSize(scoreStr.c_str());
+                ImGui::SetCursorPosX((windowWidth - textSize.x) * 0.5f);
+                ImGui::Text("%s", scoreStr.c_str());
+            }
+
+            ImGui::NewLine();
+
+            ImGui::SetWindowFontScale(1.2f);
+            ImVec2 buttonSize(200, 40);
+            ImVec2 buttonPos((windowWidth - buttonSize.x) * 0.5f, ImGui::GetCursorPosY());
+            ImGui::SetCursorPos(buttonPos);
+
+            if (ImGui::Button("Title Menu", buttonSize))
+            {
+                GameStates::currentState = GameState::TITLE;
+                Reset(registry);
+            }
+
+            ImGui::End();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+        }
+    }
+
 

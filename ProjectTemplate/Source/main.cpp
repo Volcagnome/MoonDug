@@ -19,8 +19,6 @@
 void GraphicsBehavior(entt::registry& registry);
 void GameplayBehavior(entt::registry& registry);
 void MainLoopBehavior(entt::registry& registry);
-ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk);
-//LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 // Architecture is based on components/entities pushing updates to other components/entities (via "patch" function)
 int main()
@@ -141,9 +139,6 @@ void GraphicsBehavior(entt::registry& registry)
 	GW::MATH::GMatrix::InverseF(initialCamera, initialCamera);
 	registry.emplace<DRAW::Camera>(display,
 		DRAW::Camera{ initialCamera });
-
-
-
 }
 
 
@@ -165,6 +160,8 @@ void GameplayBehavior(entt::registry& registry)
 	GAME::NodeVector nodeVec;
 	nodeVec.tileSpacing = tileSpacing;
 	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
+	registry.emplace<GAME::HighScore>(gameManager);
+	registry.emplace<GAME::Score>(gameManager);
 
 	GAME::Level level;
 	level.currentLevel = 1;
@@ -246,35 +243,4 @@ void MainLoopBehavior(entt::registry& registry)
 	GAME::ClearNodeVector(registry);
 }
 
-ImGuiKey MapVirtualKeyToImGuiKey(unsigned int vk)
-{
-	switch (vk)
-	{
-	case 'W': return ImGuiKey_W;
-	case 'A': return ImGuiKey_A;
-	case 'S': return ImGuiKey_S;
-	case 'D': return ImGuiKey_D;
-	case 'P': return ImGuiKey_P;
-	case VK_RETURN: return ImGuiKey_Enter;
-	case VK_ESCAPE: return ImGuiKey_Escape;
-	case VK_UP: return ImGuiKey_UpArrow;
-	case VK_DOWN: return ImGuiKey_DownArrow;
-	case VK_LEFT: return ImGuiKey_LeftArrow;
-	case VK_RIGHT: return ImGuiKey_RightArrow;
-		// Add any other keys you want to support here
-	default: return ImGuiKey_None;
-	}
-}
-
-
-
-//LRESULT CALLBACK CustomWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-//{
-//	extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-//
-//	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
-//		return true;
-//
-//	return DefWindowProc(hWnd, msg, wParam, lParam);
-//}
 
