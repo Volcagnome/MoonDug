@@ -1156,9 +1156,9 @@ namespace GAME
 
 					// Spawn cheese 2 units in front of player
 					float distance = 2.0f;
-					t->objectTransform.row4.x = 0; //playerPos.x + normForward.x * distance;
-					t->objectTransform.row4.y = 0;//playerPos.y + normForward.y * distance;
-					t->objectTransform.row4.z = 0;//playerPos.z + normForward.z * distance;
+					t->objectTransform.row4.x = playerPos.x + normForward.x * distance;
+					t->objectTransform.row4.y = playerPos.y + normForward.y * distance;
+					t->objectTransform.row4.z = playerPos.z + normForward.z * distance;
 				}
 
 				registry.emplace<GAME::Cheese>(cheese);
