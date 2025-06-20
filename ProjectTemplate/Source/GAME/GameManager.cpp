@@ -16,8 +16,8 @@
 namespace GAME
 {
 	using namespace GW::MATH;
-	
-	
+
+
 	//Sound Effects
 	void InitDigSounds() {
 		mciSendString(L"open \"../Audio/Dig1.wav\" type waveaudio alias dig1", NULL, 0, NULL);
@@ -46,6 +46,7 @@ namespace GAME
 
 	void Update_GameManager(entt::registry& registry, entt::entity entity)
 	{
+
 		if (GameStates::currentState != GameState::PLAYING)
 			return;
 
@@ -76,10 +77,10 @@ namespace GAME
 		auto checkEnemyView = registry.view<Enemy>();
 		if (checkEnemyView.size() == 0)
 		{
-			
+
 			auto levelView = registry.view<Level>();
 			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
-			if (level.currentLevel < 3) 
+			if (level.currentLevel < 3)
 			{
 				CancelHose(registry);
 
@@ -89,7 +90,7 @@ namespace GAME
 
 				GAME::ClearNodeVector(registry);
 
-				
+
 
 				level.currentLevel++;
 				level.cheeseSpawnedThresholds.clear();
@@ -104,7 +105,7 @@ namespace GAME
 					auto stateEntity = *stateView.begin();
 					registry.get<GAME::StateCheck>(stateEntity).showLoseScreen = true;
 				}
-				if (checkEnemyView.size() == 0) 
+				if (checkEnemyView.size() == 0)
 				{
 					auto levelView = registry.view<GAME::Level>();
 					if (!levelView.empty()) {
@@ -175,17 +176,17 @@ namespace GAME
 				Transform trans = registry.get<Transform>(enemy);
 				PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, trans.objectTransform.row4));
 				Enemy enemyComp = registry.get<Enemy>(enemy);
-				
+
 				if (enemyNode->isWalkable && !GetPathToNode(registry, GetPlayerNode(registry), enemy).empty() && !enemyComp.isColliding)
 				{
 					registry.remove<Ghost>(enemy);
-	
+
 				}
-					UpdateEnemyAI(registry, enemy);  // This ensures enemies chase the player
+				UpdateEnemyAI(registry, enemy);  // This ensures enemies chase the player
 			}
 			else
 			{
-			//Update Enemy Pathfinding
+				//Update Enemy Pathfinding
 				Update_EnemyPaths(registry, deltaTime, enemy);
 
 				//Update Enemy Velocity
@@ -310,7 +311,7 @@ namespace GAME
 					fullObstacle.rotation = colB.rotation;
 
 					enemyComp.isColliding = true;
-						
+
 
 					//BounceEnemy(transEnemy.row4, vel, fullObstacle);
 				}
@@ -330,9 +331,9 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
-					
+
 					//Collision occurred, do stuff here
-					
+
 					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
 					auto& transObstacle = registry.get<Transform>(obstacle).objectTransform;
 					auto& vel = registry.get<Velocity>(enemy).velocity;
@@ -439,6 +440,11 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
+					
+					Coordinates& tileCoords = registry.get<Coordinates>(tile);
+
+					UpdateNodeWalkable(registry, tileCoords);
+					
 					// Destroy the tile
 					registry.emplace_or_replace<GAME::ToDestroy>(tile);
 
@@ -469,20 +475,25 @@ namespace GAME
 					}
 					registry.emplace_or_replace<ToDestroy>(cheese);
 					std::cout << "Cheese collected!" << std::endl;
+
+					mciSendString(L"open \"../Audio/Cheese_Pickup.wav\" type waveaudio alias cheese", NULL, 0, NULL);
+					mciSendString(L"play cheese from 0", NULL, 0, NULL);
 				}
 			}
 		}
-
 		//HoseEnd vs Enemy
-		for (auto hose : hoseEnds) {
-			for (auto enemy : enemies) {
+		for (auto hose : hoseEnds)
+		{
+			for (auto enemy : enemies)
+			{
 				auto& colA = transformedColliders[hose].collider;
 				auto& colB = transformedColliders[enemy].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				if (result == GCollision::GCollisionCheck::COLLISION) {
+				if (result == GCollision::GCollisionCheck::COLLISION)
+				{
 
 					//Collision occurred, do stuff here
 
@@ -492,7 +503,7 @@ namespace GAME
 		}
 
 		//this should despawn everything that has a Lifetime component automatically when their lifetime hits 0
-		UpdateLifetimeSystem(registry, deltaTime); 
+		UpdateLifetimeSystem(registry, deltaTime);
 
 
 		//Destroy objects with ToDestroy tag
@@ -500,8 +511,8 @@ namespace GAME
 		for (auto ent : destroyView)
 			registry.destroy(ent);
 
-	}
 
+	}
 	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
 	{
 		//Get closest point on wall to enemy
@@ -555,8 +566,7 @@ namespace GAME
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
 
-		/*for (auto enemy : enemyView)
-		{*/
+	
 			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
 			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
 
@@ -579,7 +589,7 @@ namespace GAME
 
 			// **Call the new firing method**
 			HandleEnemyFiring(registry, enemy, playerEntity);
-			/*}*/
+	
 				
 	}	
 
@@ -763,6 +773,9 @@ namespace GAME
 		Enemy enemyComp = registry.get<Enemy>(enemy);
 
 		AddScoreAndPrint(registry, enemyComp.killPoints);
+
+		mciSendString(L"open \"../Audio/Enemy_Death.wav\" type waveaudio alias kill", NULL, 0, NULL);
+		mciSendString(L"play kill from 0", NULL, 0, NULL);
 	}
 
 
@@ -1249,8 +1262,8 @@ namespace GAME
 		registry.on_update<GAME::GameManager>().connect<Update_GameManager>();
 
 	}
-}
 
+}
 // Check Collisions ** Deprecated **
 		//for (auto a = collisionView.begin(); a != collisionView.end(); a++)
 		//{

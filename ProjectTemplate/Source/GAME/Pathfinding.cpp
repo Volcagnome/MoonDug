@@ -210,7 +210,8 @@ namespace GAME
 				registry.emplace<Patrol>(enemy, patrolComp);
 				auto patrolPath = GetPathToNode(registry, patrolComp.patrolDestination, enemy);
 				pathComp.path = patrolPath;
-				pathComp.currentDest = patrolPath[0]->position;
+				if(!patrolPath.empty())
+					pathComp.currentDest = patrolPath[0]->position;
 			}
 		}
 		else
