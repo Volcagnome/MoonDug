@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <vector>
 #include <cstdlib>
+#include "../GAME/GameStates.h"
 
 #pragma comment(lib, "winmm.lib")
 
@@ -44,6 +45,9 @@ namespace GAME
 
 	void Update_GameManager(entt::registry& registry, entt::entity entity)
 	{
+		if (GameStates::currentState != GameState::PLAYING)
+			return;
+
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 		bool digSoundPlayed = false;
