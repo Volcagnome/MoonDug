@@ -449,7 +449,6 @@ namespace GAME
 			}
 		}
 
-
 		//Player vs Cheese
 		for (auto player : players) {
 			for (auto cheese : cheeses) {
@@ -460,13 +459,13 @@ namespace GAME
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
-
-					//Collision occurred, do stuff here
-
-					if (auto* playerScore = registry.try_get<Score>(player)) {
+					// Add cheese score to game manager's score
+					auto managerView = registry.view<Score, GameManager>();
+					for (auto manager : managerView) {
 						if (auto* cheeseScore = registry.try_get<Score>(cheese)) {
-							playerScore->value += cheeseScore->value;
+							registry.get<Score>(manager).value += cheeseScore->value;
 						}
+						break;
 					}
 					registry.emplace_or_replace<ToDestroy>(cheese);
 					std::cout << "Cheese collected!" << std::endl;
@@ -541,113 +540,113 @@ namespace GAME
 	}
 
 
-		void UpdateEnemyAI(entt::registry& registry, entt::entity enemy)
-		{
-			auto playerView = registry.view<GAME::Player, GAME::Transform>();
-			auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
-			auto& enemyComp = registry.get<GAME::Enemy>(enemy); // Get Enemy component
+	void UpdateEnemyAI(entt::registry& registry, entt::entity enemy)
+	{
+		auto playerView = registry.view<GAME::Player, GAME::Transform>();
+		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
+		auto& enemyComp = registry.get<GAME::Enemy>(enemy); // Get Enemy component
 
-			if (playerView.begin() == playerView.end())
-				return; // No player found
+		if (playerView.begin() == playerView.end())
+			return; // No player found
 
-			auto playerEntity = *playerView.begin();
-			const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
+		auto playerEntity = *playerView.begin();
+		const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
 
-			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-			float enemySpeed = config->at("Enemy1").at("speed").as<float>();
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
 
-			/*for (auto enemy : enemyView)
-			{*/
-				auto& enemyTransform = registry.get<GAME::Transform>(enemy);
-				auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
-
-				// Calculate direction to player
-				GW::MATH::GVECTORF toPlayer;
-				GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
-				toPlayer.y = 0.0f; toPlayer.w = 0.0f;
-
-				// Normalize direction
-				GW::MATH::GVECTORF normalized;
-				GW::MATH::GVector::NormalizeF(toPlayer, normalized);
-
-				// Apply velocity to chase player
-				enemyVelocity.velocity = {
-					normalized.x * enemySpeed,
-					0.0f,
-					normalized.z * enemySpeed,
-					0.0f
-				};
-
-				// **Call the new firing method**
-				HandleEnemyFiring(registry, enemy, playerEntity);
-				/*}*/
-				
-		}	
-
-		void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
-		{
-			auto& enemyComp = registry.get<GAME::Enemy>(enemy);
-			if (enemyComp.enemyType != 1)
-				return;
-
+		/*for (auto enemy : enemyView)
+		{*/
 			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
-			auto& playerTransform = registry.get<GAME::Transform>(player);
-			auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
-			auto isInflated = registry.get<Inflation>(enemy);
-				
+			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
 
-			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-			float bulletSpeed = config->at("Enemy1").at("bulletSpeed").as<float>();
-			float firingRange = config->at("Enemy1").at("firingRange").as<float>(); 
-			float minFiringRange = config->at("Enemy1").at("minFiringRange").as<float>();
-
-			// Direction to player
-			float dx = playerTransform.objectTransform.row4.x - enemyTransform.objectTransform.row4.x;
-			float dy = playerTransform.objectTransform.row4.y - enemyTransform.objectTransform.row4.y;
-			float dz = playerTransform.objectTransform.row4.z - enemyTransform.objectTransform.row4.z;
-
-			// Compute full 3D distance
-			float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-
-			// Only fire if within range
-			if (distance > firingRange || distance < minFiringRange)
-				return;
+			// Calculate direction to player
+			GW::MATH::GVECTORF toPlayer;
+			GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
+			toPlayer.y = 0.0f; toPlayer.w = 0.0f;
 
 			// Normalize direction
-			if (distance > 0.001f)
-			{
-				dx /= distance;
-				dy /= distance;
-				dz /= distance;
-			}
+			GW::MATH::GVECTORF normalized;
+			GW::MATH::GVector::NormalizeF(toPlayer, normalized);
 
-			bool canFire = true;
+			// Apply velocity to chase player
+			enemyVelocity.velocity = {
+				normalized.x * enemySpeed,
+				0.0f,
+				normalized.z * enemySpeed,
+				0.0f
+			};
 
-			if (registry.try_get<GAME::Firing>(enemy))
-			{
-				Firing& firingState = registry.get<GAME::Firing>(enemy);
-				firingState.cooldown -= deltaTime;
+			// **Call the new firing method**
+			HandleEnemyFiring(registry, enemy, playerEntity);
+			/*}*/
+				
+	}	
 
+	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
+	{
+		auto& enemyComp = registry.get<GAME::Enemy>(enemy);
+		if (enemyComp.enemyType != 1)
+			return;
+
+		auto& enemyTransform = registry.get<GAME::Transform>(enemy);
+		auto& playerTransform = registry.get<GAME::Transform>(player);
+		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
+		auto isInflated = registry.get<Inflation>(enemy);
 				
 
-				if (firingState.cooldown > 0)
-					canFire = false;
-				else
-					registry.remove<GAME::Firing>(enemy); // Cooldown reset
-			}
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		float bulletSpeed = config->at("Enemy1").at("bulletSpeed").as<float>();
+		float firingRange = config->at("Enemy1").at("firingRange").as<float>(); 
+		float minFiringRange = config->at("Enemy1").at("minFiringRange").as<float>();
 
-			if (canFire && isInflated.inflationLevel < 1)
-			{
-				registry.emplace<GAME::Firing>(enemy, Firing{ 1.5f });
+		// Direction to player
+		float dx = playerTransform.objectTransform.row4.x - enemyTransform.objectTransform.row4.x;
+		float dy = playerTransform.objectTransform.row4.y - enemyTransform.objectTransform.row4.y;
+		float dz = playerTransform.objectTransform.row4.z - enemyTransform.objectTransform.row4.z;
 
-				entt::entity bullet = registry.create();
-				InitializeGameEntity(registry, bullet, "Bullet", enemyTransform);
-				registry.emplace<GAME::Bullet>(bullet);
-				registry.emplace<GAME::Velocity>(bullet, GAME::Velocity{ {dx * bulletSpeed, dy * bulletSpeed, dz * bulletSpeed} });
+		// Compute full 3D distance
+		float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
 
-				
-			}
+		// Only fire if within range
+		if (distance > firingRange || distance < minFiringRange)
+			return;
+
+		// Normalize direction
+		if (distance > 0.001f)
+		{
+			dx /= distance;
+			dy /= distance;
+			dz /= distance;
 		}
+
+		bool canFire = true;
+
+		if (registry.try_get<GAME::Firing>(enemy))
+		{
+			Firing& firingState = registry.get<GAME::Firing>(enemy);
+			firingState.cooldown -= deltaTime;
+
+				
+
+			if (firingState.cooldown > 0)
+				canFire = false;
+			else
+				registry.remove<GAME::Firing>(enemy); // Cooldown reset
+		}
+
+		if (canFire && isInflated.inflationLevel < 1)
+		{
+			registry.emplace<GAME::Firing>(enemy, Firing{ 1.5f });
+
+			entt::entity bullet = registry.create();
+			InitializeGameEntity(registry, bullet, "Bullet", enemyTransform);
+			registry.emplace<GAME::Bullet>(bullet);
+			registry.emplace<GAME::Velocity>(bullet, GAME::Velocity{ {dx * bulletSpeed, dy * bulletSpeed, dz * bulletSpeed} });
+
+				
+		}
+	}
 
 
 	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b)
@@ -1102,7 +1101,7 @@ namespace GAME
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry) {
-		static const std::vector<int> thresholds = { 100, 600, 1200, 1900 };
+		static const std::vector<int> thresholds = { 100, 800, 1200, 1900 };
 
 		auto levelView = registry.view<GAME::Level>();
 		if (levelView.empty()) return;
@@ -1151,7 +1150,7 @@ namespace GAME
 
 				registry.emplace<GAME::Cheese>(cheese);
 				registry.emplace<GAME::Score>(cheese, GAME::Score{ 300 }); // Or whatever cheese is worth
-				registry.emplace<GAME::Lifetime>(cheese, GAME::Lifetime{ 5.0f });
+				registry.emplace<GAME::Lifetime>(cheese, GAME::Lifetime{ 8.0f });
 
 				level.cheeseSpawnedThresholds.insert(threshold); // Mark this threshold as triggered
 				std::cout << "Cheese spawned at " << threshold << " points on level " << level.currentLevel << "!\n";
