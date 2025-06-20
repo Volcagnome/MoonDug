@@ -1156,9 +1156,9 @@ namespace GAME
 
 					// Spawn cheese 2 units in front of player
 					float distance = 2.0f;
-					t->objectTransform.row4.x = playerPos.x + normForward.x * distance;
-					t->objectTransform.row4.y = playerPos.y + normForward.y * distance;
-					t->objectTransform.row4.z = playerPos.z + normForward.z * distance;
+					t->objectTransform.row4.x = 0; //playerPos.x + normForward.x * distance;
+					t->objectTransform.row4.y = 0;//playerPos.y + normForward.y * distance;
+					t->objectTransform.row4.z = 0;//playerPos.z + normForward.z * distance;
 				}
 
 				registry.emplace<GAME::Cheese>(cheese);
@@ -1188,16 +1188,24 @@ namespace GAME
 
 	void RecordHighScore(entt::registry& registry)
 	{
+		//Gets game manager
 		auto managerView = registry.view<Score, HighScore>();
 		for (auto manager : managerView)
 		{
+			//Gets score components
 			HighScore& highScoreComp = registry.get<HighScore>(manager);
 			Score& currentScoreComp = registry.get<Score>(manager);
 
-			if (highScoreComp.scores.size() < highScoreComp.maxHighScores)
+			//Pushes current score to the high scores vector
+			highScoreComp.scores.push_back(currentScoreComp.value);
+
+			//Sorts from highest to lowest
+			std::sort(highScoreComp.scores.begin(), highScoreComp.scores.end(), std::greater<int>());
+
+			//If high scores vector exceeds set max, removes lowest (last) entry. 
+			if (highScoreComp.scores.size() > highScoreComp.maxHighScores)
 			{
-				highScoreComp.scores.push_back(currentScoreComp.value);
-				std::sort(highScoreComp.scores.begin(), highScoreComp.scores.end(), std::greater<int>());
+				highScoreComp.scores.pop_back();
 			}
 		}
 	}
