@@ -544,7 +544,14 @@ namespace DRAW
 		// ==== TITLE SCREEN UI ====
 		//
 		if (GameStates::currentState == GameState::TITLE) {
-			ImGui::SetNextWindowPos(ImVec2(200, 100), ImGuiCond_Always);
+			ImGuiIO& io = ImGui::GetIO();
+			ImVec2 windowSize = io.DisplaySize;
+			ImVec2 titleWindowSize(300, 220); // Estimate, tweak as needed
+			ImVec2 titleWindowPos(
+				(windowSize.x - titleWindowSize.x) * 0.5f,
+				(windowSize.y - titleWindowSize.y) * 0.5f
+			);
+			ImGui::SetNextWindowPos(titleWindowPos, ImGuiCond_Always);
 			ImGui::Begin("TitleScreen", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
 
 			ImGui::SetWindowFontScale(2.5f);
@@ -554,14 +561,11 @@ namespace DRAW
 
 			if (ImGui::Button("Start Game", ImVec2(200, 40))) {
 				GameStates::currentState = GameState::PLAYING;
-				// Optionally reset/init game here
 			}
-
 			ImGui::Spacing();
 			if (ImGui::Button("Quit", ImVec2(200, 40))) {
 				exit(0);
 			}
-
 			ImGui::End();
 		}
 
