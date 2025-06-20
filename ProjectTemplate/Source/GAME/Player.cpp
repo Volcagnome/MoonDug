@@ -75,45 +75,6 @@ namespace GAME
 					
 			UpdateHoseWeapon(registry, player, deltaTime);
 
-				//input.immediateInput.GetState(G_KEY_LEFT, Left_KeyState);
-				//input.immediateInput.GetState(G_KEY_UP, Up_KeyState);
-				//input.immediateInput.GetState(G_KEY_RIGHT, Right_KeyState);
-				//input.immediateInput.GetState(G_KEY_DOWN, Down_KeyState);
-
-				////If any of the firing keys are pressed
-				//if (Left_KeyState == 1 || Up_KeyState == 1 || Right_KeyState == 1 || Down_KeyState == 1)
-				//{
-				//	Transform playerPos = registry.get<Transform>(entity);
-
-				//	//Creates a new bullet and emplaces Bullet tag
-				//	auto bullet = registry.create();
-				//	InitializeGameEntity(registry, bullet, "Bullet", playerPos);
-				//	registry.emplace<GAME::Bullet>(bullet);
-
-				//	//Calculate direction to fire bullet based on input
-				//	float dirX = Right_KeyState - Left_KeyState;
-				//	float dirZ = Up_KeyState - Down_KeyState;
-
-				//	//Normalize direction of bullet
-				//	float magnitude = sqrt(dirX * dirX + dirZ * dirZ);
-				//	if (magnitude > 0)
-				//	{
-				//		dirX /= magnitude;
-				//		dirZ /= magnitude;
-				//	}
-
-				//	//Create new Velocity component and scale vector based on speed
-				//	GAME::Velocity newVelocity;
-				//	float bulletSpeed = (*config).at("Bullet").at("speed").as<float>();
-				//	newVelocity.velocity = { dirX * bulletSpeed, 0.0f, dirZ * bulletSpeed };
-				//	registry.emplace<GAME::Velocity>(bullet, newVelocity);
-
-				//	//Add firing component to player to initiate firing cooldown
-				//	Firing newFiringState;
-				//	newFiringState.cooldown = (*config).at("Player").at("firerate").as<float>();
-				//	registry.emplace<Firing>(entity, newFiringState);
-				//}
-
 				//Track player invulnerability period
 				if (registry.try_get<GAME::Invul>(player))
 				{
@@ -205,23 +166,8 @@ namespace GAME
 				transform.objectTransform.row2 = { 0, 1, 0, 0 };
 				transform.objectTransform.row3 = { sin(radians), 0, cos(radians), 0 };
 
-				if (hoseWeapon.currentLength > 0)
-				{
-					for (auto seg : hoseWeapon.hoseSegs)
-						registry.emplace_or_replace<ToDestroy>(seg);
-				
-					hoseWeapon.hoseSegs.clear();
-					hoseWeapon.currentLength = 0;
-				}
+				CancelHose(registry);
 
-				if (registry.all_of<HoseExtRet>(player))
-					registry.remove<HoseExtRet>(player);
-
-				if (hoseWeapon.attachedEnemy != entt::null)
-				{
-					registry.remove<HoseAttached>(hoseWeapon.attachedEnemy);
-					hoseWeapon.attachedEnemy = entt::null;
-				}
 			}
 		}
 

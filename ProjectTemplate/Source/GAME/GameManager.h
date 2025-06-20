@@ -22,6 +22,7 @@ namespace GAME
 	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime);
 	void RecordHighScore(entt::registry& registry);
 	void Reset(entt::registry& registry);
+	void CancelHose(entt::registry& registry);
 	
 
 	//Level initialization

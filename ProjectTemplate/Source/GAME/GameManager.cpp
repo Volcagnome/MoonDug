@@ -11,7 +11,6 @@
 #include "../GAME/GameStates.h"
 #include "GameStates.h"
 
-
 #pragma comment(lib, "winmm.lib")
 
 namespace GAME
@@ -82,11 +81,15 @@ namespace GAME
 			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
 			if (level.currentLevel < 3) 
 			{
+				CancelHose(registry);
+
 				for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
 
 				GAME::ClearNodeVector(registry);
+
+				
 
 				level.currentLevel++;
 				level.cheeseSpawnedThresholds.clear();
@@ -1202,6 +1205,32 @@ namespace GAME
 		ClearNodeVector(registry);
 	}
 
+	void CancelHose(entt::registry& registry)
+	{
+		auto playerView = registry.view<Player>();
+		for (auto& player : playerView)
+		{
+			HoseWeapon& hoseWeapon = registry.get<HoseWeapon>(player);
+
+			if (hoseWeapon.currentLength > 0)
+			{
+				for (auto seg : hoseWeapon.hoseSegs)
+					registry.emplace_or_replace<ToDestroy>(seg);
+
+				hoseWeapon.hoseSegs.clear();
+				hoseWeapon.currentLength = 0;
+			}
+
+			if (registry.all_of<HoseExtRet>(player))
+				registry.remove<HoseExtRet>(player);
+
+			if (hoseWeapon.attachedEnemy != entt::null)
+			{
+				registry.remove<HoseAttached>(hoseWeapon.attachedEnemy);
+				hoseWeapon.attachedEnemy = entt::null;
+			}
+		}
+	}
 
 	CONNECT_COMPONENT_LOGIC() {
 
