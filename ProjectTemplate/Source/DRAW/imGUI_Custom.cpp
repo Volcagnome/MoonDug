@@ -330,61 +330,66 @@ using namespace GAME;
 
     void RenderHighScores(entt::registry& registry)
     {
-        auto managerView = registry.view<HighScore>();
-        for (auto manager : managerView)
-        {
-            HighScore highScoreComp = registry.get<HighScore>(manager);
-            std::sort(highScoreComp.scores.begin(), highScoreComp.scores.end(), std::greater<int>());
-
-            ImGuiIO& io = ImGui::GetIO();
-            ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
-            ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.75f));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-
-
-            ImGui::Begin("HighScoreWindow", nullptr, 
-                ImGuiWindowFlags_AlwaysAutoResize |
-                ImGuiWindowFlags_NoMove |
-                ImGuiWindowFlags_NoScrollbar |
-                ImGuiWindowFlags_NoNav |
-                ImGuiWindowFlags_NoTitleBar |
-                ImGuiWindowFlags_NoCollapse);
-
-            ImGui::SetWindowFontScale(3.0f);
-            ImVec2 titleSize = ImGui::CalcTextSize("HIGH SCORES");
-            float windowWidth = ImGui::GetWindowSize().x;
-            ImGui::SetCursorPosX((windowWidth - titleSize.x) * 0.5f);
-            ImGui::Text("HIGH SCORES");
-
-            ImGui::SetWindowFontScale(1.5f);
-            ImGui::NewLine();
-
-            for (auto& score : highScoreComp.scores)
-            {
-                std::string scoreStr = std::to_string(score);
-                ImVec2 textSize = ImGui::CalcTextSize(scoreStr.c_str());
-                ImGui::SetCursorPosX((windowWidth - textSize.x) * 0.5f);
-                ImGui::Text("%s", scoreStr.c_str());
-            }
-
-            ImGui::NewLine();
-
-            ImGui::SetWindowFontScale(1.2f);
-            ImVec2 buttonSize(200, 40);
-            ImVec2 buttonPos((windowWidth - buttonSize.x) * 0.5f, ImGui::GetCursorPosY());
-            ImGui::SetCursorPos(buttonPos);
-
-            if (ImGui::Button("Title Menu", buttonSize))
-            {
-                GameStates::currentState = GameState::TITLE;
-                Reset(registry);
-            }
-
-            ImGui::End();
-            ImGui::PopStyleVar();
-            ImGui::PopStyleColor();
+        //Read high scores from the file
+        std::vector<int> scores;
+        std::ifstream inFile("../Source/GAME/highscores.txt");
+        int score;
+        while (inFile >> score) {
+            scores.push_back(score);
         }
+        inFile.close();
+
+        //Sort scores descending
+        std::sort(scores.begin(), scores.end(), std::greater<int>());
+
+        //Start ImGui window
+        ImGuiIO& io = ImGui::GetIO();
+        ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.75f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+
+        ImGui::Begin("HighScoreWindow", nullptr,
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoMove |
+            ImGuiWindowFlags_NoScrollbar |
+            ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoTitleBar |
+            ImGuiWindowFlags_NoCollapse);
+
+        ImGui::SetWindowFontScale(3.0f);
+        ImVec2 titleSize = ImGui::CalcTextSize("HIGH SCORES");
+        float windowWidth = ImGui::GetWindowSize().x;
+        ImGui::SetCursorPosX((windowWidth - titleSize.x) * 0.5f);
+        ImGui::Text("HIGH SCORES");
+
+        ImGui::SetWindowFontScale(1.5f);
+        ImGui::NewLine();
+
+        for (auto& s : scores)
+        {
+            std::string scoreStr = std::to_string(s);
+            ImVec2 textSize = ImGui::CalcTextSize(scoreStr.c_str());
+            ImGui::SetCursorPosX((windowWidth - textSize.x) * 0.5f);
+            ImGui::Text("%s", scoreStr.c_str());
+        }
+
+        ImGui::NewLine();
+
+        ImGui::SetWindowFontScale(1.2f);
+        ImVec2 buttonSize(200, 40);
+        ImVec2 buttonPos((windowWidth - buttonSize.x) * 0.5f, ImGui::GetCursorPosY());
+        ImGui::SetCursorPos(buttonPos);
+
+        if (ImGui::Button("Title Menu", buttonSize))
+        {
+            GameStates::currentState = GameState::TITLE;
+            Reset(registry);
+        }
+
+        ImGui::End();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
     }
 
 

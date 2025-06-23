@@ -417,7 +417,7 @@ namespace GAME
 					registry.emplace_or_replace<ToDestroy>(tile);
 
 					Tile tileComp = registry.get<Tile>(tile);
-					AddScoreAndPrint(registry, tileComp.points);
+					AddScore(registry, tileComp.points);
 					Coordinates tileCoords = registry.get<Coordinates>(tile);
 					UpdateNodeWalkable(registry, tileCoords);
 					if (!digSoundPlayed) {
@@ -497,7 +497,47 @@ namespace GAME
 
 					//Collision occurred, do stuff here
 
-					CollisionCheck_HoseEndvsEnemy(registry, hose, enemy);
+					//Gets player
+					auto playerView = registry.view<Player, HoseWeapon, HoseExtRet>();
+					for (auto player : playerView)
+					{
+						//Gets player hose weapon
+						auto& hose = registry.get<HoseWeapon>(player);
+
+						//If hose is already attached to an enemy, exit function
+						if (hose.attachedEnemy != entt::null)
+							return;
+
+						//Start attack cooldown if not already in progress
+						if (!registry.all_of<Firing>(player))
+						{
+							Player playerComp = registry.get<Player>(player);
+
+							Firing newFiringState;
+							newFiringState.cooldown = playerComp.attackCooldown;
+							registry.emplace<Firing>(player, newFiringState);
+						}
+
+						//Get enemy's Inflation component and add +1 level
+						auto& inf = registry.get<Inflation>(enemy);
+						inf.inflationLevel += 1;
+
+						//If inflation level is greater than max, destroy enemy. Otherwise attach hose and change enemy model.
+						if (inf.inflationLevel > inf.maxInflation)
+							KillEnemy(registry, enemy);
+						else
+						{
+							//if hose is currently extending/retracting, stop
+							if (registry.all_of<HoseExtRet>(player))
+								registry.remove<HoseExtRet>(player);
+
+							//Set attachedEnemy variable to entity "a" and add HoseAttached component to them
+							hose.attachedEnemy = enemy;
+							registry.emplace_or_replace<HoseAttached>(enemy);
+
+							ChangeEnemyInflationModel(registry, enemy);
+						}
+					}
 				}
 			}
 		}
@@ -659,107 +699,13 @@ namespace GAME
 	}
 
 
-	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b)
-	{
-		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-
-		//If enemy collides with HoseEnd
-		if (registry.all_of<Enemy>(a) && registry.all_of<HoseEnd>(b) && !registry.all_of<HoseAttached>(a))
-		{
-			//Gets player
-			auto playerView = registry.view<Player, HoseWeapon, HoseExtRet>();
-			for (auto player : playerView)
-			{
-				//Gets player hose weapon
-				auto& hose = registry.get<HoseWeapon>(player);
-
-				//If hose is already attached to an enemy, exit function
-				if (hose.attachedEnemy != entt::null)
-					return;
-
-				//Start attack cooldown if not already in progress
-				if (!registry.all_of<Firing>(player))
-				{
-					Player playerComp = registry.get<Player>(player);
-
-					Firing newFiringState;
-					newFiringState.cooldown = playerComp.attackCooldown;
-					registry.emplace<Firing>(player, newFiringState);
-				}
-
-				//Get enemy's Inflation component and add +1 level
-				auto& inf = registry.get<Inflation>(a);
-				inf.inflationLevel += 1;
-
-				//If inflation level is greater than max, destroy enemy. Otherwise attach hose and change enemy model.
-				if (inf.inflationLevel > inf.maxInflation)
-					KillEnemy(registry, a);
-
-				else
-				{
-					//if hose is currently extending/retracting, stop
-					if (registry.all_of<HoseExtRet>(player))
-						registry.remove<HoseExtRet>(player);
-
-					//Set attachedEnemy variable to entity "a" and add HoseAttached component to them
-					hose.attachedEnemy = a;
-					registry.emplace_or_replace<HoseAttached>(a);
-
-					ChangeEnemyInflationModel(registry, a);
-				}
-
-			}
-		}//Same as above
-		if (registry.all_of<HoseEnd>(a) && registry.all_of<Enemy>(b) && !registry.all_of<HoseAttached>(b))
-		{
-
-			auto playerView = registry.view<Player, HoseWeapon, HoseExtRet>();
-			for (auto player : playerView)
-			{
-				auto& hose = registry.get<HoseWeapon>(player);
-
-				if (hose.attachedEnemy != entt::null)
-					return;
-
-				if (!registry.all_of<Firing>(player))
-				{
-					Player playerComp = registry.get<Player>(player);
-
-					Firing newFiringState;
-					newFiringState.cooldown = playerComp.attackCooldown;
-					registry.emplace<Firing>(player, newFiringState);
-				}
-
-				auto& inf = registry.get<Inflation>(b);
-				inf.inflationLevel += 1;
-
-				if (inf.inflationLevel > inf.maxInflation)
-					KillEnemy(registry, b);
-
-				else
-				{
-					if (registry.all_of<HoseExtRet>(player))
-						registry.remove<HoseExtRet>(player);
-
-					hose.attachedEnemy = b;
-					registry.emplace_or_replace<HoseAttached>(b);
-
-					ChangeEnemyInflationModel(registry, b);
-				}
-
-			}
-		}
-	}
-
-	void AddScoreAndPrint(entt::registry& registry, int points)
+	void AddScore(entt::registry& registry, int points)
 	{
 		auto managerView = registry.view<Score,HighScore>();
 		for (auto manager : managerView)
 		{
 			Score& managerComp = registry.get<Score>(manager);
 			managerComp.value += points;
-
-			std::cout << "Score: " << managerComp.value << std::endl;
 		}
 
 	}
@@ -772,7 +718,7 @@ namespace GAME
 
 		Enemy enemyComp = registry.get<Enemy>(enemy);
 
-		AddScoreAndPrint(registry, enemyComp.killPoints);
+		AddScore(registry, enemyComp.killPoints);
 
 		mciSendString(L"open \"../Audio/Enemy_Death.wav\" type waveaudio alias kill", NULL, 0, NULL);
 		mciSendString(L"play kill from 0", NULL, 0, NULL);
@@ -1188,6 +1134,8 @@ namespace GAME
 
 	void RecordHighScore(entt::registry& registry)
 	{
+		std::string highScorePath = "../Source/GAME/highscores.txt";
+
 		//Gets game manager
 		auto managerView = registry.view<Score, HighScore>();
 		for (auto manager : managerView)
@@ -1196,17 +1144,33 @@ namespace GAME
 			HighScore& highScoreComp = registry.get<HighScore>(manager);
 			Score& currentScoreComp = registry.get<Score>(manager);
 
-			//Pushes current score to the high scores vector
-			highScoreComp.scores.push_back(currentScoreComp.value);
+			std::vector<int> scores;
+			std::ifstream inFile(highScorePath);
+			int score;
+			while (inFile >> score)
+				scores.push_back(score);
 
-			//Sorts from highest to lowest
-			std::sort(highScoreComp.scores.begin(), highScoreComp.scores.end(), std::greater<int>());
+			inFile.close();
 
-			//If high scores vector exceeds set max, removes lowest (last) entry. 
-			if (highScoreComp.scores.size() > highScoreComp.maxHighScores)
+			scores.push_back(currentScoreComp.value);
+
+			std::sort(scores.begin(), scores.end(), std::greater<int>());
+
+			if (scores.size() > highScoreComp.maxHighScores)
+				scores.resize(highScoreComp.maxHighScores);
+
+			std::ofstream outFile(highScorePath, std::ios::trunc);
+			if (!outFile.is_open())
 			{
-				highScoreComp.scores.pop_back();
+				std::cerr << "Failed to open highscores.txt for writing.\n";
+				return;
 			}
+
+			for (int s : scores)
+			{
+				outFile << s << "\n";
+			}
+			outFile.close();
 		}
 	}
 
@@ -1272,153 +1236,3 @@ namespace GAME
 	}
 
 }
-// Check Collisions ** Deprecated **
-		//for (auto a = collisionView.begin(); a != collisionView.end(); a++)
-		//{
-
-		//	using namespace GW::MATH;
-
-		//	auto colliderA = registry.get<DRAW::MeshCollection>(*a).collider;
-		//	auto& transA = registry.get<Transform>(*a).objectTransform;
-
-		//	GVECTORF scaleVecA;
-		//	GMatrix::GetScaleF(transA, scaleVecA);
-		//	colliderA.extent.x *= scaleVecA.x;
-		//	colliderA.extent.y *= scaleVecA.y;
-		//	colliderA.extent.z *= scaleVecA.z;
-
-		//	GMatrix::VectorXMatrixF(transA, colliderA.center, colliderA.center);
-
-		//	GQUATERNIONF qA;
-		//	GQuaternion::SetByMatrixF(transA, qA);
-		//	GQuaternion::MultiplyQuaternionF(colliderA.rotation, qA, colliderA.rotation);
-
-
-
-		//	auto b = a;
-		//	for (b++; b != collisionView.end(); b++)
-		//	{
-		//		auto colliderB = registry.get<DRAW::MeshCollection>(*b).collider;
-		//		auto& transB = registry.get<Transform>(*b).objectTransform;
-
-		//		GVECTORF scaleVecB;
-		//		GMatrix::GetScaleF(transB, scaleVecB);
-		//		colliderB.extent.x *= scaleVecB.x;
-		//		colliderB.extent.y *= scaleVecB.y;
-		//		colliderB.extent.z *= scaleVecB.z;
-
-		//		GMatrix::VectorXMatrixF(transB, colliderB.center, colliderB.center);
-
-		//		GQUATERNIONF qB;
-		//		GQuaternion::SetByMatrixF(transB, qB);
-		//		GQuaternion::MultiplyQuaternionF(colliderB.rotation, qB, colliderB.rotation);
-
-		//		GCollision::GCollisionCheck result;
-		//		GCollision::TestOBBToOBBF(colliderA, colliderB, result);
-
-		//		if (result == GCollision::GCollisionCheck::COLLISION)
-		//		{
-		//			//collision has occurred
-
-		//			//Bullet vs Wall
-		//			if (registry.all_of<Bullet>(*a) && registry.all_of<Obstacle>(*b))
-		//			{
-		//				registry.emplace_or_replace<ToDestroy>(*a);
-		//			}
-		//			if (registry.all_of<Obstacle>(*a) && registry.all_of<Bullet>(*b))
-		//			{
-		//				registry.emplace_or_replace<ToDestroy>(*b);
-		//			}
-
-		//			//Enemy vs wall
-		//			if (registry.all_of<Enemy>(*a) && registry.all_of<Obstacle>(*b))
-		//			{
-		//				Velocity& currVel = registry.get<Velocity>(*a);
-		//				BounceEnemy(transA.row4, currVel.velocity, colliderB);
-
-		//			}
-		//			if (registry.all_of<Obstacle>(*a) && registry.all_of<Enemy>(*b))
-		//			{
-		//				Velocity& currVel = registry.get<Velocity>(*b);
-		//				BounceEnemy(transB.row4, currVel.velocity, colliderA);
-		//			}
-
-		//			//Bullet vs Tile
-		//			if (registry.all_of<Bullet>(*a) && registry.all_of<Tile>(*b))
-		//			{
-		//				registry.emplace_or_replace<ToDestroy>(*a);
-		//				Health& tileHealth = registry.get<Health>(*b);
-		//				tileHealth.hp--;
-		//				if (tileHealth.hp <= 0)
-		//				{
-		//					registry.emplace_or_replace<ToDestroy>(*b);
-		//				}
-		//			}
-		//			if (registry.all_of<Tile>(*a) && registry.all_of<Bullet>(*b))
-		//			{
-		//				registry.emplace_or_replace<ToDestroy>(*b);
-		//				Health& tileHealth = registry.get<Health>(*a);
-		//				tileHealth.hp--;
-		//				if (tileHealth.hp <= 0)
-		//				{
-		//					registry.emplace_or_replace<ToDestroy>(*a);
-		//				}
-		//			}
-
-		//			CollisionCheck_HoseEndvsEnemy(registry, *a, *b);
-
-
-		//			//Enemy vs Player
-		//			if (registry.all_of<Player>(*a) && registry.all_of<Enemy>(*b))
-		//			{
-		//				if (!registry.try_get<Invul>(*a))
-		//				{
-		//					Health& playerHealth = registry.get<Health>(*a);
-		//					playerHealth.hp--;
-
-		//					GAME::Invul playerInvul;
-		//					playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
-		//					registry.emplace<GAME::Invul>((*a), playerInvul);
-
-		//				}
-		//			}
-		//			if (registry.all_of<Enemy>(*a) && registry.all_of<Player>(*b))
-		//			{
-		//				if (!registry.try_get<Invul>(*b))
-		//				{
-		//					Health& playerHealth = registry.get<Health>(*b);
-		//					playerHealth.hp--;
-
-		//					GAME::Invul playerInvul;
-		//					playerInvul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
-		//					registry.emplace<GAME::Invul>((*b), playerInvul);
-		//				}
-		//			}
-
-		//			//Cheese vs Player
-		//			if (registry.all_of<Player>(*a) && registry.all_of<Cheese>(*b))
-		//			{
-		//				// Add to player's score, if both have Score components
-		//				if (auto* playerScore = registry.try_get<Score>(*a)) {
-		//					if (auto* cheeseScore = registry.try_get<Score>(*b)) {
-		//						playerScore->value += cheeseScore->value;
-		//					}
-		//				}
-		//				registry.emplace_or_replace<ToDestroy>(*b);
-		//				std::cout << "Cheese collected!" << std::endl;
-
-		//			}
-		//			if (registry.all_of<Cheese>(*a) && registry.all_of<Player>(*b))
-		//			{
-		//				if (auto* playerScore = registry.try_get<Score>(*b)) {
-		//					if (auto* cheeseScore = registry.try_get<Score>(*a)) {
-		//						playerScore->value += cheeseScore->value;
-		//					}
-		//				}
-		//				registry.emplace_or_replace<ToDestroy>(*a);
-		//				std::cout << "Cheese collected!" << std::endl;
-		//			}
-		//		}
-		//	}
-
-		//}

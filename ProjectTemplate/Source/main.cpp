@@ -169,7 +169,7 @@ void GameplayBehavior(entt::registry& registry)
 	GAME::SetupGameLevels(registry, level.currentLevel, tileSpacing);
 
 	//Prints initial score to console
-	GAME::AddScoreAndPrint(registry, 0);
+	GAME::AddScore(registry, 0);
 
 	waveOutSetVolume(NULL, 0x33333333);
 	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);

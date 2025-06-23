@@ -3,7 +3,7 @@
 #include "../CCL.h"
 #include "../UTIL/Utilities.h"
 #include <queue>
-
+#include <random>
 
 using namespace GW::MATH;
 
@@ -200,7 +200,14 @@ namespace GAME
 			Enemy enemyComp = registry.get<Enemy>(enemy);
 
 			Patrol patrolComp;
-			patrolComp.currentCooldown = (*config).at("CommonEnemyStats").at("patrolCooldown").as<float>();
+			float coolMin = (*config).at("CommonEnemyStats").at("patrolCooldownMin").as<float>();
+			float coolMax = (*config).at("CommonEnemyStats").at("patrolCooldownMax").as<float>();
+
+			std::random_device rd;
+			std::mt19937 gen(rd());
+			std::uniform_real_distribution<float> distrib(coolMin, coolMax);
+
+			patrolComp.currentCooldown = distrib(gen);
 
 			GetPatrolDirection(registry, enemyNode, patrolComp);
 			GetPatrolDestination(registry, enemyNode, patrolComp);
