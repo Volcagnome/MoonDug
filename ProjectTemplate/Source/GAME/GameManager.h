@@ -6,6 +6,7 @@ namespace GAME
 	using namespace GW::MATH;
 
 	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity);
+	void ChangeEnemyGhostModel(entt::registry& registry, entt::entity entity);
 	
 	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox);
 	void UpdateEnemyAI(entt::registry& registry, entt::entity enemy);
@@ -29,6 +30,9 @@ namespace GAME
 	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
 	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
 	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);
+	void InitializeDropRocks(entt::registry& registry);
+	void RockWiggle(entt::registry& registry, entt::entity& rock, double deltaTime);
+	void RockFall(entt::registry& registry, entt::entity& rock);
 
 	//Sound Effects
 	void InitDigSounds();

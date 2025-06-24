@@ -17,22 +17,22 @@ namespace GAME
 	struct HoseEnd {};
 	struct HoseAttached {};
 	struct Cheese {}; // Add this tag for Cheese entities
-	struct Ghost {};
 
 	///*** Components ***///
 	struct Player {float attackCooldown; float speed; };
-	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; };
+	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; bool isSquished = false; };
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
 	struct Score { int value = 0; }; // Add this to track score
 	struct HighScore { int maxHighScores = 10; };
 	struct Invul { float cooldown; };
-	struct Velocity { GW::MATH::GVECTORF velocity; float enemySpeed; };
+	struct Velocity { GW::MATH::GVECTORF velocity = { 0,0,0,0}; float speed; };
 	struct Health { int hp;};
 	struct TransformedCollider {
 		GW::MATH::GOBBF collider;
 		GW::MATH::GMATRIXF worldTransform; 
 	};
+	struct Ghost { bool hasGhostModel = false; };
 
 	
 	//entity LifeTime used for despawning after a set time
@@ -69,9 +69,31 @@ namespace GAME
 	{
 		float column = 0, row = 0;
 		std::vector<PathNode*> neighbors;
-		bool isWalkable;
+		bool isWalkable = false;
+		bool hasRock = false;
 		GW::MATH::GVECTORF position = { 0,0,0,1.0 };
 	};
+
+	struct DropRock 
+	{
+		PathNode* tileBelow = nullptr; 
+		float fallSpeed = 8.0f; 
+		bool inDirtTile = true; 
+		bool hitBottom = false; 
+		std::vector<entt::entity> squishedEnemies;
+	};
+	struct Wiggle 
+	{
+		float currWiggleTimer = 0;
+		float currentOffset = 0.0f;
+		float maxOffset = 3.0f;
+		float wiggleSpeed = 45.0f;
+		float wiggleDir = 1.0f;
+		Transform origRotation = {};
+	};
+
+	struct Falling {};
+	
 	struct Path 
 	{ 
 		std::vector<PathNode*> path; 

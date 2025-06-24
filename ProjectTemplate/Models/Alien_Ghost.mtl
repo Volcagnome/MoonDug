@@ -1,7 +1,7 @@
 # Blender 4.0.2 MTL File: 'None'
 # www.blender.org
 
-newmtl Material.063
+newmtl Material.074
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
 Kd 0.252930 0.048268 0.474184
@@ -11,7 +11,7 @@ Ni 1.500000
 d 1.000000
 illum 2
 
-newmtl Material.065
+newmtl Material.076
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
 Kd 1.000000 1.000000 1.000000
@@ -21,7 +21,7 @@ Ni 1.500000
 d 1.000000
 illum 2
 
-newmtl Material.066
+newmtl Material.078
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
 Kd 0.000000 0.000000 0.000000

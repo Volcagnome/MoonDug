@@ -27,8 +27,6 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 	playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
 	registry.emplace<GAME::HoseWeapon>(player, playerHose);
 
-
-
 	switch (currentlevel)
 	{
 	case 1: //loads level 1
@@ -36,6 +34,7 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		levelLayout = GAME::LoadLevelLayout("../Levels/Level1.txt", registry);
 		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
 		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
+		GAME::InitializeDropRocks(registry);
 
 		//Initialize Enemy
 		auto enemy = registry.create();
@@ -71,6 +70,7 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		levelLayout = GAME::LoadLevelLayout("../Levels/Level2.txt", registry);
 		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
 		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
+		GAME::InitializeDropRocks(registry);
 
 		//Initialize Enemy
 		auto enemy = registry.create();
@@ -115,6 +115,7 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		levelLayout = GAME::LoadLevelLayout("../Levels/Level3.txt", registry);
 		GAME::InitializeFromLayout(registry, levelLayout, tileSpacing);
 		GAME::InitializeNodes(registry, levelLayout, tileSpacing);
+		GAME::InitializeDropRocks(registry);
 
 		//Initialize Enemy
 		auto enemy = registry.create();

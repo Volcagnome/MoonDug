@@ -16,6 +16,7 @@ namespace GAME
 	void RetractHose(entt::registry& registry, entt::entity player);
 	void UpdateHoseWeapon(entt::registry& registry, entt::entity player, double deltaTime);
 	void AttachedHoseAttack(entt::registry& registry, HoseWeapon& hoseWeapon, entt::entity player);
+	bool IsCurrentlyOverlapping(entt::registry& registry, entt::entity player);
 
 		void Update_Player(entt::registry& registry, entt::entity player)
 		{
@@ -171,73 +172,114 @@ namespace GAME
 			}
 		}
 
-		//Checks if movement from input would cause collision with obstacle.
-		bool WillPlayerCollide(entt::registry& registry, entt::entity playerEntity, const GW::MATH::GVECTORF& predictedPos)
+		GW::MATH::GOBBF GetWorldSpaceCollider(const GW::MATH::GOBBF& localCollider, const GW::MATH::GMATRIXF& transform)
 		{
 			using namespace GW::MATH;
+			GOBBF worldCollider = localCollider;
 
-			//Gets player's current transform and collider
+			//Scale
+			GVECTORF scaleVec;
+			GMatrix::GetScaleF(transform, scaleVec);
+			worldCollider.extent.x *= scaleVec.x;
+			worldCollider.extent.y *= scaleVec.y;
+			worldCollider.extent.z *= scaleVec.z;
+
+			//Position
+			GMatrix::VectorXMatrixF(transform, worldCollider.center, worldCollider.center);
+
+			//Rotation
+			GQUATERNIONF quat;
+			GQuaternion::SetByMatrixF(transform, quat);
+			GQuaternion::MultiplyQuaternionF(worldCollider.rotation, quat, worldCollider.rotation);
+
+			return worldCollider;
+		}
+
+
+		//Checks if movement from input would cause collision with obstacle.
+		bool WillPlayerCollide(entt::registry& registry, entt::entity playerEntity, const GW::MATH::GVECTORF& predictedPos)
+		{	
 			auto& playerTrans = registry.get<GAME::Transform>(playerEntity).objectTransform;
-			auto playerCollider = registry.get<DRAW::MeshCollection>(playerEntity).collider;
+			auto& playerColliderLocal = registry.get<DRAW::MeshCollection>(playerEntity).collider;
 
-			//Creates a new transform for the predicted position
-			GMATRIXF predictedTrans = playerTrans;
+			//Current world collider
+			auto playerColliderCurrent = GetWorldSpaceCollider(playerColliderLocal, playerTrans);
+
+			//Check if currently overlapping any droppable rock
+			bool currentlyOverlappingRock = false;
+
+			auto obstacles = registry.view<GAME::Transform, DRAW::MeshCollection, Obstacle>();
+			for (auto obs : obstacles)
+			{
+				auto& obsTrans = registry.get<GAME::Transform>(obs).objectTransform;
+				auto& obsColliderLocal = registry.get<DRAW::MeshCollection>(obs).collider;
+				auto obsCollider = GetWorldSpaceCollider(obsColliderLocal, obsTrans);
+
+				GW::MATH::GCollision::GCollisionCheck result;
+				GW::MATH::GCollision::TestOBBToOBBF(playerColliderCurrent, obsCollider, result);
+
+				if (result == GW::MATH::GCollision::GCollisionCheck::COLLISION && registry.any_of<DropRock>(obs))
+				{
+					bool isWiggling = registry.any_of<Wiggle>(obs);
+
+					if (isWiggling)
+					{
+						// Compute movement direction (predictedPos - currentPos)
+						GVECTORF movementVec;
+						GVector::SubtractVectorF(predictedPos, playerColliderCurrent.center, movementVec);
+
+						// Normalize movementVec if needed (optional)
+						// GVector::NormalizeF(movementVec, movementVec);
+
+						// Get vector from player to rock
+						GVECTORF toRock;
+						GVector::SubtractVectorF(obsCollider.center, playerColliderCurrent.center, toRock);
+
+						// Normalize toRock (optional)
+						// GVector::NormalizeF(toRocaaak, toRock);
+
+						// Determine if moving upward into rock
+						float dot;
+						GVector::DotF(movementVec, toRock, dot);
+
+						// Block only if moving upward into the rock (same general direction)
+						if (dot > 0 && movementVec.y >= 0.0f)
+							return true; // block upward movement
+						else
+							return false; // allow lateral or downward escape
+					}
+
+					currentlyOverlappingRock = true;
+					break;
+				}
+			}
+
+			// If currently overlapping rock, allow movement to escape it
+			if (currentlyOverlappingRock)
+				return false; // No collision, movement allowed
+
+			// Otherwise check predicted position collision normally
+			GW::MATH::GMATRIXF predictedTrans = playerTrans;
 			predictedTrans.row4.x = predictedPos.x;
 			predictedTrans.row4.y = predictedPos.y;
 			predictedTrans.row4.z = predictedPos.z;
 
-			//Scales player collider extents by predictedTrans scale
-			GVECTORF playerScaleVec;
-			GMatrix::GetScaleF(predictedTrans, playerScaleVec);
+			auto playerColliderPredicted = GetWorldSpaceCollider(playerColliderLocal, predictedTrans);
 
-			playerCollider.extent.x *= playerScaleVec.x;
-			playerCollider.extent.y *= playerScaleVec.y;
-			playerCollider.extent.z *= playerScaleVec.z;
-
-			//Transforms collider centerr to world space using predictedTrans
-			GMatrix::VectorXMatrixF(predictedTrans, playerCollider.center, playerCollider.center);
-
-			//Rotates collider orientation by predictedTrans rotation
-			GQUATERNIONF playerQuat;
-			GQuaternion::SetByMatrixF(predictedTrans, playerQuat);
-			GQuaternion::MultiplyQuaternionF(playerCollider.rotation, playerQuat, playerCollider.rotation);
-
-			//Iterates over all obstacles with Transform and Obstacle components
-			auto obstacleView = registry.view<GAME::Transform, DRAW::MeshCollection, Obstacle>();
-			for (auto obstacleEntity : obstacleView)
+			for (auto obs : obstacles)
 			{
-				auto& obstacleTrans = registry.get<GAME::Transform>(obstacleEntity).objectTransform;
-				auto obstacleCollider = registry.get<DRAW::MeshCollection>(obstacleEntity).collider;
+				auto& obsTrans = registry.get<GAME::Transform>(obs).objectTransform;
+				auto& obsColliderLocal = registry.get<DRAW::MeshCollection>(obs).collider;
+				auto obsCollider = GetWorldSpaceCollider(obsColliderLocal, obsTrans);
 
-				//Scales obstacle collider extents by obstacleTrans scale
-				GVECTORF obstacleScaleVec;
-				GMatrix::GetScaleF(obstacleTrans, obstacleScaleVec);
+				GW::MATH::GCollision::GCollisionCheck result;
+				GW::MATH::GCollision::TestOBBToOBBF(playerColliderPredicted, obsCollider, result);
 
-				obstacleCollider.extent.x *= obstacleScaleVec.x;
-				obstacleCollider.extent.y *= obstacleScaleVec.y;
-				obstacleCollider.extent.z *= obstacleScaleVec.z;
-
-				//Transforms collider center to world space
-				GMatrix::VectorXMatrixF(obstacleTrans, obstacleCollider.center, obstacleCollider.center);
-
-				//Rotates collider orientation by obstacleTrans rotation
-				GQUATERNIONF obstacleQuat;
-				GQuaternion::SetByMatrixF(obstacleTrans, obstacleQuat);
-				GQuaternion::MultiplyQuaternionF(obstacleCollider.rotation, obstacleQuat, obstacleCollider.rotation);
-
-				//Checks collision
-				GCollision::GCollisionCheck result;
-				GCollision::TestOBBToOBBF(playerCollider, obstacleCollider, result);
-
-				if (result == GCollision::GCollisionCheck::COLLISION)
-				{
-					//Collision detected, return true
-					return true;
-				}
+				if (result == GW::MATH::GCollision::GCollisionCheck::COLLISION)
+					return true; // Collision blocks movement
 			}
 
-			//No collision detected, return false
-			return false;
+			return false; // No collision, movement allowed
 		}
 
 		//Adds one segment to the hose

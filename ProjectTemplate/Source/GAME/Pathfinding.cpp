@@ -171,9 +171,9 @@ namespace GAME
 
 	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy)
 	{
+		Inflation infl = registry.get<Inflation>(enemy);
 
 		//If enemy is currentlly inflated, skips pathfinding
-		Inflation infl = registry.get<Inflation>(enemy);
 		if (infl.inflationLevel > 0)
 			return;
 
@@ -360,13 +360,16 @@ namespace GAME
 		auto& trans = registry.get<Transform>(enemy);
 		auto& vel = registry.get<Velocity>(enemy);
 		auto& pathComp = registry.get<Path>(enemy);
+		Enemy enemyComp = registry.get<Enemy>(enemy);
 
 		GVECTORF enemyPos = trans.objectTransform.row4;
+
+		if (enemyComp.isSquished)
+			return;
 
 		//If no path, enemy stays put
 		if (pathComp.path.empty())
 		{
-
 			vel.velocity = { 0, 0, 0, 0 };
 			return;
 		}
@@ -387,8 +390,8 @@ namespace GAME
 				pathDir.x /= magnitude;
 				pathDir.z /= magnitude;
 
-				vel.velocity.x = pathDir.x * vel.enemySpeed;
-				vel.velocity.z = pathDir.z * vel.enemySpeed;
+				vel.velocity.x = pathDir.x * vel.speed;
+				vel.velocity.z = pathDir.z * vel.speed;
 			}//otherwise, we have arrived
 			else if (!pathComp.path.empty())
 			{

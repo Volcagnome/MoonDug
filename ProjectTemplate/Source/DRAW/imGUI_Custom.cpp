@@ -161,6 +161,7 @@ using namespace GAME;
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
+            for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
             GAME::CancelHose(registry);
             GAME::ClearNodeVector(registry);
 
@@ -294,6 +295,7 @@ using namespace GAME;
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
+            for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
 			
             GAME::ClearNodeVector(registry);
 

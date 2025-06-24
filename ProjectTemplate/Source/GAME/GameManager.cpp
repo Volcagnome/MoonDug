@@ -87,6 +87,7 @@ namespace GAME
 				for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
+				for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
 
 				GAME::ClearNodeVector(registry);
 
@@ -176,12 +177,27 @@ namespace GAME
 				Transform trans = registry.get<Transform>(enemy);
 				PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, trans.objectTransform.row4));
 				Enemy enemyComp = registry.get<Enemy>(enemy);
+				Ghost& ghostComp = registry.get<Ghost>(enemy);
 
-				if (enemyNode->isWalkable && !GetPathToNode(registry, GetPlayerNode(registry), enemy).empty() && !enemyComp.isColliding)
+				//enemy now has path to player
+				if (enemyNode->isWalkable && !GetPathToNode(registry, GetPlayerNode(registry), enemy).empty())
 				{
-					registry.remove<Ghost>(enemy);
+					if (ghostComp.hasGhostModel)
+					{
+						ghostComp.hasGhostModel = false;
+						ChangeEnemyGhostModel(registry, enemy);
+					}
+					else
+						registry.remove<Ghost>(enemy);
 
 				}
+				//enemy is currently ghosting through tile
+				else if (!enemyNode->isWalkable && GetPathToNode(registry, GetPlayerNode(registry), enemy).empty() && !ghostComp.hasGhostModel)
+				{
+					ghostComp.hasGhostModel = true;
+					ChangeEnemyGhostModel(registry, enemy);
+				}
+
 				UpdateEnemyAI(registry, enemy);  // This ensures enemies chase the player
 			}
 			else
@@ -194,6 +210,63 @@ namespace GAME
 			}
 		}
 		UpdateEnemyFiring(registry);
+
+
+		//Update DropRocks
+		auto dropRockView = registry.view<DropRock, Transform>();
+
+		for (auto rock : dropRockView)
+		{
+			DropRock& rockComp = registry.get<DropRock>(rock);
+			Transform& rockTrans = registry.get<Transform>(rock);
+
+			//Checks if tile below has been destroyed
+			if (rockComp.tileBelow->isWalkable)
+			{
+				//If its not already wigglin or fallin, starts wigglin. 
+				if (!registry.any_of<Wiggle, Falling>(rock) && !rockComp.hitBottom)
+				{
+					//If its currenlty embedded in its starting tile will wiggle for full number of configured seconds
+					if (rockComp.inDirtTile == true)
+					{
+
+						//Sets the wiggle timer and saves the rock's original rotation
+						Wiggle wig;
+						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>();
+						wig.origRotation = rockTrans;
+						registry.emplace<Wiggle>(rock, wig);
+					}
+					//If it's already been freed from its starting tile will only wiggle for 1/2 the number of configured seconds
+					else
+					{
+						Wiggle wig;
+						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>() / 2;
+						wig.origRotation = rockTrans;
+						registry.emplace<Wiggle>(rock, wig);
+					}
+					
+				}//If its already wigglin, keeps on wigglin until its wiggle timer is expired
+				else if (registry.any_of<Wiggle>(rock))
+					RockWiggle(registry, rock, deltaTime);
+
+				else if (registry.any_of<Falling>(rock))
+				{
+					//If it just started falling, emplaces a Velocity component
+					if (!registry.any_of<Velocity>(rock))
+					{
+						Velocity vel;
+						vel.speed = rockComp.fallSpeed;
+						vel.velocity.z = -vel.speed;
+						registry.emplace<Velocity>(rock, vel);
+					}
+					//otherwise just keeps falling
+					else
+						RockFall(registry, rock);
+
+				}
+			}
+		}
+		
 
 
 		//Update moving non-player entitites
@@ -236,6 +309,7 @@ namespace GAME
 				ChangeEnemyInflationModel(registry, infEnemy);
 			}
 		}
+
 
 		//Update transform entities
 		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
@@ -286,6 +360,7 @@ namespace GAME
 		auto cheeses = registry.view<Cheese, Collidable>();
 		auto hoseEnds = registry.view<HoseEnd, Collidable>();
 		auto bullets = registry.view<Bullet, Collidable>();
+		auto dropRocks = registry.view<DropRock, Collidable>();
 
 
 		//Enemy vs Tile
@@ -413,18 +488,23 @@ namespace GAME
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
+				NodeVector* vec = GetNodeVector(registry);
+				Coordinates tileCoords = registry.get<Coordinates>(tile);
+				
+				if (vec->pathNodes[tileCoords.row][tileCoords.column]->hasRock)
+					continue;
+
 				if (result == GCollision::GCollisionCheck::COLLISION) {
 					registry.emplace_or_replace<ToDestroy>(tile);
 
 					Tile tileComp = registry.get<Tile>(tile);
 					AddScore(registry, tileComp.points);
-					Coordinates tileCoords = registry.get<Coordinates>(tile);
+					
 					UpdateNodeWalkable(registry, tileCoords);
 					if (!digSoundPlayed) {
 						PlayDigSound(); // Call your MCI-based SFX here
 						digSoundPlayed = true;
 					}
-
 				}
 			}
 		}
@@ -481,6 +561,76 @@ namespace GAME
 				}
 			}
 		}
+
+		//Enemy vs DropRock
+		for (auto enemy : enemies) {
+			for (auto rock : dropRocks) {
+				auto& colA = transformedColliders[enemy].collider;
+				auto& colB = transformedColliders[rock].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) 
+				{
+					Transform& enemyTrans = registry.get<Transform>(enemy);
+					Transform rockTrans = registry.get<Transform>(rock);
+					Enemy& enemyComp = registry.get<Enemy>(enemy);
+
+					if (registry.any_of<Velocity>(rock) && enemyTrans.objectTransform.row4.z < rockTrans.objectTransform.row4.z && !enemyComp.isSquished)
+					{
+						enemyComp.isSquished = true;
+
+						DropRock& rockComp = registry.get<DropRock>(rock);
+						rockComp.squishedEnemies.push_back(enemy);
+
+						Velocity& enemyVel = registry.get<Velocity>(enemy);
+						Velocity& rockVel = registry.get<Velocity>(rock);
+
+						GVECTORF squishVector = { 1.5f, 1.5f, 0.3f, 1.0f };
+
+						GMatrix::ScaleLocalF(enemyTrans.objectTransform, squishVector, enemyTrans.objectTransform);
+
+						enemyVel.speed = rockVel.speed;
+						enemyVel.velocity = rockVel.velocity;
+					}
+				}
+			}
+		}
+
+
+		//Player vs DropRock
+		for (auto player : players) {
+			for (auto rock : dropRocks) {
+				auto& colA = transformedColliders[player].collider;
+				auto& colB = transformedColliders[rock].collider;
+
+				GCollision::GCollisionCheck result;
+				GCollision::TestOBBToOBBF(colA, colB, result);
+
+				if (result == GCollision::GCollisionCheck::COLLISION) 
+				{
+					//Collision occurred, do stuff here
+
+					Transform& playerTrans = registry.get<Transform>(player);
+					Transform rockTrans = registry.get<Transform>(rock);
+
+					if (registry.any_of<Velocity>(rock) && playerTrans.objectTransform.row4.z < rockTrans.objectTransform.row4.z)
+					{
+						if (!registry.try_get<Invul>(player))
+						{
+							auto& playerHealth = registry.get<Health>(player);
+							playerHealth.hp--;
+
+							GAME::Invul invul;
+							invul.cooldown = (*config).at("Player").at("invulnPeriod").as<float>();
+							registry.emplace<GAME::Invul>(player, invul);
+						}
+					}
+				}
+			}
+		}
+
 		//HoseEnd vs Enemy
 		for (auto hose : hoseEnds)
 		{
@@ -629,8 +779,6 @@ namespace GAME
 
 			// **Call the new firing method**
 			HandleEnemyFiring(registry, enemy, playerEntity);
-	
-				
 	}	
 
 	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
@@ -777,6 +925,36 @@ namespace GAME
 		registry.emplace_or_replace<ToDestroy>(entity);
 	}
 
+	//Destroys enemy and replaces with another with updated model (used for inflation and deflation)
+	void ChangeEnemyGhostModel(entt::registry& registry, entt::entity entity)
+	{
+		Ghost& ghostComp = registry.get<Ghost>(entity);
+
+		//Get's enemy's transform and Enemy component
+		Transform& trans = registry.get<Transform>(entity);
+		Enemy& enemy = registry.get<Enemy>(entity);
+
+		std::string name = "";
+
+		//Concatenate's correct ini entry using enemy type and inflation level
+		if (ghostComp.hasGhostModel)
+			name = "Enemy" + std::to_string(enemy.enemyType) + "_Ghost";
+		else
+			name = "Enemy" + std::to_string(enemy.enemyType);
+
+		//Creates new enemy, initializes with original enemy's transform, and enemy type.
+		//auto newEnemy = registry.create();
+		//registry.emplace<GAME::Enemy>(newEnemy, enemy);
+		InitializeGameEntity(registry, entity, name, trans);
+		//InitializeEnemy(registry, newEnemy);
+
+		if (!ghostComp.hasGhostModel)
+			registry.remove<Ghost>(entity);
+
+		//Destroys original enemy
+		//registry.emplace_or_replace<ToDestroy>(entity);
+	}
+
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName)
 	{
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
@@ -796,25 +974,35 @@ namespace GAME
 			DRAW::GeometryData entityGeoData = registry.get<DRAW::GeometryData>(entityCollection.entityList[i]);
 
 
-			registry.emplace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
-			registry.emplace<DRAW::GeometryData>(entityMesh, entityGeoData);
+			registry.emplace_or_replace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
+			registry.emplace_or_replace<DRAW::GeometryData>(entityMesh, entityGeoData);
 
 			if (i == 0)
 			{
 				GAME::Transform entityTransform;
 				entityTransform.objectTransform = entityGPUInst.transform;
-				registry.emplace<GAME::Transform>(entity, entityTransform);
+				registry.emplace_or_replace<GAME::Transform>(entity, entityTransform);
 			}
 
 			newCollection.entityList.push_back(entityMesh);
 		}
 
-		registry.emplace<DRAW::MeshCollection>(entity, newCollection);
-		registry.emplace<GAME::Collidable>(entity);
+		registry.emplace_or_replace<DRAW::MeshCollection>(entity, newCollection);
+		registry.emplace_or_replace<GAME::Collidable>(entity);
 	}
 
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, GAME::Transform playerPos)
 	{
+		if (registry.all_of<DRAW::MeshCollection>(entity))
+		{
+			auto& oldCollection = registry.get<DRAW::MeshCollection>(entity);
+			for (auto oldMesh : oldCollection.entityList)
+			{
+				if (registry.valid(oldMesh))
+					registry.destroy(oldMesh);
+			}
+		}
+
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 		DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
 
@@ -833,21 +1021,21 @@ namespace GAME
 
 			entityGPUInst.transform = playerPos.objectTransform;
 
-			registry.emplace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
-			registry.emplace<DRAW::GeometryData>(entityMesh, entityGeoData);
+			registry.emplace_or_replace<DRAW::GPUInstance>(entityMesh, entityGPUInst);
+			registry.emplace_or_replace<DRAW::GeometryData>(entityMesh, entityGeoData);
 
 			if (i == 0)
 			{
 				GAME::Transform entityTransform;
 				entityTransform.objectTransform = playerPos.objectTransform;
-				registry.emplace<GAME::Transform>(entity, entityTransform);
+				registry.emplace_or_replace<GAME::Transform>(entity, entityTransform);
 			}
 
 			newCollection.entityList.push_back(entityMesh);
 		}
 
-		registry.emplace<DRAW::MeshCollection>(entity, newCollection);
-		registry.emplace<GAME::Collidable>(entity);
+		registry.emplace_or_replace<DRAW::MeshCollection>(entity, newCollection);
+		registry.emplace_or_replace<GAME::Collidable>(entity);
 	}
 
 	void InitializeEnemy(entt::registry& registry, entt::entity& enemy)
@@ -856,7 +1044,7 @@ namespace GAME
 
 		//Velocity
 		Velocity enemyVelocity;
-		enemyVelocity.enemySpeed = (*config).at("Enemy1").at("speed").as<float>();
+		enemyVelocity.speed = (*config).at("Enemy1").at("speed").as<float>();
 		//GW::MATH::GVECTORF direction = UTIL::GetRandomVelocityVector();
 		//enemyVelocity = { direction.x * enemySpeed, direction.y * enemySpeed, direction.z * enemySpeed, 1 };
 		registry.emplace<Velocity>(enemy, enemyVelocity);
@@ -919,6 +1107,12 @@ namespace GAME
 			{
 				//Creates a new pathNode struct
 				PathNode* pathNode = new PathNode;
+
+				if (entry == 'R')
+				{
+					pathNode->isWalkable = false;
+					pathNode->hasRock = true;
+				}
 
 				//If current char is X, square contains a dirt tile and is unwalkable
 				if (entry == 'X')
@@ -984,6 +1178,16 @@ namespace GAME
 					GAME::Transform& trans = registry.get<GAME::Transform>(tile);
 					trans.objectTransform.row4.x = x;
 					trans.objectTransform.row4.z = y;
+
+					if (node->hasRock)
+					{
+						auto rock = registry.create();
+						InitializeGameEntity(registry, rock, "Rock",trans);
+						registry.emplace<DropRock>(rock);
+						registry.emplace<Obstacle>(rock);
+						registry.emplace<Coordinates>(rock, coords);
+						registry.emplace<Obstacle>(tile);
+					}
 				}
 				x += spacing;
 			}
@@ -1051,12 +1255,144 @@ namespace GAME
 				neighborCol = currNode->column - 1;
 				if (ValidateNeighbor(neighborCol, neighborRow, cols, rows))
 					currNode->neighbors.push_back(layout[neighborRow][neighborCol]);
+
 			}
 		}
 	}
 
-	
+	void InitializeDropRocks(entt::registry& registry)
+	{
+		auto dropRockView = registry.view<DropRock>();
 
+		for (auto& rock : dropRockView)
+		{
+			DropRock& rockComp = registry.get<DropRock>(rock);
+			Coordinates coords = registry.get<Coordinates>(rock);
+			coords.row = coords.row + 1;
+
+			rockComp.tileBelow = CoordinatesToPathNode(registry, coords);
+		}
+	}
+
+	void RockWiggle(entt::registry& registry, entt::entity& rock, double deltaTime)
+	{
+			Transform& trans = registry.get<Transform>(rock);
+			Wiggle& wig = registry.get<Wiggle>(rock);
+			DropRock& rockComp = registry.get<DropRock>(rock);
+			NodeVector* vec = GetNodeVector(registry);
+			Coordinates rockCoords = WorldPosToCoordinates(registry, trans.objectTransform.row4);
+
+			wig.currWiggleTimer -= deltaTime;
+
+			//Checks if wiggle timer has expired and if the player is in the tile directly below. 
+			// If so, will keep wiggling until they leave, once the has cleared the tile, will start falling.
+			if (wig.currWiggleTimer <= 0 && GetPlayerNode(registry) != rockComp.tileBelow)
+			{
+				trans = wig.origRotation;
+				registry.remove<Wiggle>(rock);
+				registry.emplace<Falling>(rock);
+
+				//if the rock has already fallen out of its starting tile, changes the node to walkable 
+				// (otherwise it would make node its leaving walkable even if the dirt tile is still there)
+				if (!rockComp.inDirtTile)
+					vec->pathNodes[rockCoords.row][rockCoords.column]->isWalkable = true;
+
+				else //if its falling out of its starting tile, toggles the associated pathnode's hasRock bool so the player is able to destroy it
+				{
+					vec->pathNodes[rockCoords.row][rockCoords.column]->hasRock = false;
+				}
+
+				return;
+			}
+
+			wig.currentOffset += wig.wiggleSpeed * deltaTime * wig.wiggleDir;
+
+			//Reverse direction if limits reached
+			if (wig.currentOffset >= wig.maxOffset) {
+				wig.currentOffset = wig.maxOffset;
+				wig.wiggleDir = -1;
+			}
+			else if (wig.currentOffset <= -wig.maxOffset) {
+				wig.currentOffset = -wig.maxOffset;
+				wig.wiggleDir = 1;
+			}
+
+			GW::MATH::GMatrix::RotateYLocalF(trans.objectTransform, G_DEGREE_TO_RADIAN(wig.currentOffset), trans.objectTransform);
+	}
+
+	void RockFall(entt::registry& registry, entt::entity& rock)
+	{
+		Transform& trans = registry.get<Transform>(rock);
+		NodeVector* vec = GetNodeVector(registry);
+		DropRock& rockComp = registry.get<DropRock>(rock);
+		Coordinates rockCoords = WorldPosToCoordinates(registry, trans.objectTransform.row4);
+		PathNode* currentNode = vec->pathNodes[rockCoords.row][rockCoords.column];
+
+		Coordinates tileBelowCoords;
+		tileBelowCoords.column = rockCoords.column;	
+		tileBelowCoords.row = rockCoords.row + 1;
+
+		if (auto parentCoords = registry.try_get<Coordinates>(rock))
+		{
+			if (parentCoords->row != rockCoords.row)
+			{
+				auto rockTileView = registry.view<Tile, Obstacle>();
+				for (auto tile : rockTileView)
+				{
+					Coordinates tileCoords = registry.get<Coordinates>(tile);
+
+					if (tileCoords.row == parentCoords->row && tileCoords.column == parentCoords->column)
+					{
+						registry.remove<Obstacle>(tile);
+						registry.remove<Coordinates>(rock);
+						rockComp.inDirtTile = false;
+					}
+				}
+			}
+		}
+
+		if (tileBelowCoords.row < vec->pathNodes.size())
+		{
+			PathNode* tileBelow = CoordinatesToPathNode(registry, tileBelowCoords);
+
+			if (tileBelow->isWalkable)
+			{
+				return;
+			}
+			else
+			{
+				GVECTORF currentTilePos = CoordinatesToPathNode(registry, rockCoords)->position;
+				if (trans.objectTransform.row4.z <= currentTilePos.z + 0.01f)
+				{
+					registry.remove<Falling>(rock);
+					registry.remove<Velocity>(rock);
+					DropRock& rockComp = registry.get<DropRock>(rock);
+					rockComp.tileBelow = tileBelow;
+					currentNode->isWalkable = false;
+				}
+			}
+		}
+		else
+		{
+			rockComp.hitBottom = true;
+			GVECTORF currentTilePos = CoordinatesToPathNode(registry, rockCoords)->position;
+			if (trans.objectTransform.row4.z <= currentTilePos.z + 0.01f)
+			{
+				registry.remove<Falling>(rock);
+				registry.remove<Velocity>(rock);
+				currentNode->isWalkable = false;
+			}
+		}
+		
+		if (rockComp.squishedEnemies.size() > 0)
+		{
+			for (auto enemy : rockComp.squishedEnemies)
+				KillEnemy(registry, enemy);
+
+			rockComp.squishedEnemies.clear();
+		}
+		
+	}
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry) {
@@ -1198,6 +1534,7 @@ namespace GAME
 		for (auto e : registry.view<Tile>()) registry.destroy(e);
 		for (auto e : registry.view<Enemy>()) registry.destroy(e);
 		for (auto e : registry.view<Player>()) registry.destroy(e);
+		for (auto e : registry.view<DropRock>()) registry.destroy(e);
 
 		ClearNodeVector(registry);
 	}
