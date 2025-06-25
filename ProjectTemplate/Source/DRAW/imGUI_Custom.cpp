@@ -69,7 +69,11 @@ using namespace GAME;
             break;
         }
 
-        ImGui::SetNextWindowPos(ImVec2(20, 60), ImGuiCond_Always);
+        ImGuiIO& io = ImGui::GetIO();
+        float margin = 20.0f;
+        ImVec2 livesWindowPos = ImVec2(io.DisplaySize.x - margin, margin);
+        ImGui::SetNextWindowPos(livesWindowPos, ImGuiCond_Always, ImVec2(1.0f, 0.0f)); // Top-right corner
+
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
 
@@ -83,7 +87,6 @@ using namespace GAME;
         for (int i = 0; i < lives; ++i)
         {
             if (i > 0) ImGui::SameLine();
-            //ImGui::TextColored(ImVec4(1, 0, 0, 1), "X"); // red X
             ImGui::TextColored(ImVec4(1, 0, 0, 1), u8"\u2665"); // Red heart
         }
 
