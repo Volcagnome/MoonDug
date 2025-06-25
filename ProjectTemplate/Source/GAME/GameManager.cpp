@@ -191,7 +191,9 @@ namespace GAME
 					if (ghostComp.hasGhostModel)
 					{
 						ghostComp.hasGhostModel = false;
+						enemyComp.isGhosting = false;
 						ChangeEnemyGhostModel(registry, enemy);
+						
 					}
 					else
 						registry.remove<Ghost>(enemy);
@@ -201,6 +203,7 @@ namespace GAME
 				else if (!enemyNode->isWalkable && GetPathToNode(registry, GetPlayerNode(registry), enemy).empty() && !ghostComp.hasGhostModel)
 				{
 					ghostComp.hasGhostModel = true;
+					enemyComp.isGhosting = true;
 					ChangeEnemyGhostModel(registry, enemy);
 				}
 
@@ -215,8 +218,22 @@ namespace GAME
 				Update_EnemyVelocity(registry, enemy);
 			}
 		}
-		UpdateEnemyFiring(registry);
+	
+		// Checking for which enemies are ghosting
+		std::vector<entt::entity> activeEnemies;
+		for (auto enemy : registry.view<Enemy>())
+		{
+			//If enemy is ghosting skip
+			if (auto* ghost = registry.try_get<Ghost>(enemy))
+			{
+				if (ghost->hasGhostModel) continue;
+			}
+			//Else add it to active enemies
+			activeEnemies.push_back(enemy);
+		}
 
+		UpdateEnemyFiring(registry, activeEnemies);
+		
 
 		//Update DropRocks
 		auto dropRockView = registry.view<DropRock, Transform>();
@@ -737,19 +754,21 @@ namespace GAME
 
 	}
 
-	void UpdateEnemyFiring(entt::registry& registry)
+	void UpdateEnemyFiring(entt::registry& registry, std::vector<entt::entity> activeEnemies)
 	{
 		auto view = registry.view<GAME::Enemy, GAME::Transform>();
 
 		// Get the player entity
 		auto playerView = registry.view<GAME::Player, GAME::Transform>();
 		if (playerView.begin() == playerView.end()) return;
+
 		auto player = *playerView.begin();
 
-		for (auto enemy : view)
+		for (auto enemy : activeEnemies)
 		{
 			HandleEnemyFiring(registry, enemy, player);
 		}
+
 	}
 
 
@@ -758,7 +777,6 @@ namespace GAME
 		auto playerView = registry.view<GAME::Player, GAME::Transform>();
 		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
 		auto& enemyComp = registry.get<GAME::Enemy>(enemy); // Get Enemy component
-
 		if (playerView.begin() == playerView.end())
 			return; // No player found
 
@@ -790,12 +808,13 @@ namespace GAME
 			};
 
 			// **Call the new firing method**
-			HandleEnemyFiring(registry, enemy, playerEntity);
+			/*HandleEnemyFiring(registry, enemy, playerEntity);*/
 	}	
 
 	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
 	{
 		auto& enemyComp = registry.get<GAME::Enemy>(enemy);
+
 		if (enemyComp.enemyType != 1)
 			return;
 
@@ -944,7 +963,7 @@ namespace GAME
 		Enemy& enemy = registry.get<Enemy>(entity);
 
 		std::string name = "";
-
+		
 		//Concatenate's correct ini entry using enemy type and inflation level
 		if (ghostComp.hasGhostModel)
 			name = "Enemy" + std::to_string(enemy.enemyType) + "_Ghost";
@@ -960,6 +979,7 @@ namespace GAME
 		if (!ghostComp.hasGhostModel)
 			registry.remove<Ghost>(entity);
 
+		
 		//Destroys original enemy
 		//registry.emplace_or_replace<ToDestroy>(entity);
 	}

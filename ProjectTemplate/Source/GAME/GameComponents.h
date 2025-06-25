@@ -21,7 +21,7 @@ namespace GAME
 
 	///*** Components ***///
 	struct Player {float attackCooldown; float speed; };
-	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; bool isSquished = false; };
+	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; bool isSquished = false; bool isGhosting = false;};
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
 	struct Score { int value = 0; }; // Add this to track score
