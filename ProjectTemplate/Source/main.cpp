@@ -171,7 +171,7 @@ void GameplayBehavior(entt::registry& registry)
 	//Prints initial score to console
 	GAME::AddScore(registry, 0);
 
-	waveOutSetVolume(NULL, 0x33333333);
+	waveOutSetVolume(NULL, 0x10001000);
 	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);
 
 	GAME::InitDigSounds();
