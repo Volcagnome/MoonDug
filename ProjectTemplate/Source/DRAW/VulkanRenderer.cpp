@@ -661,9 +661,11 @@ namespace DRAW
 				RenderWinScreen(registry);
 			}
 
-			if(GameStates::currentState == GameState::HIGHSCORES)
+			if (GameStates::currentState == GameState::HIGHSCORES)
+			{
 				RenderHighScores(registry);
-
+				RenderScore(registry);
+			}
 
 		//
 		// ==== END IMGUI FRAME ====

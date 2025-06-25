@@ -341,6 +341,12 @@ using namespace GAME;
 
     void RenderHighScores(entt::registry& registry)
     {
+
+        auto titleView = registry.view<TitleScene>();
+
+        for (auto title : titleView)
+            registry.emplace_or_replace<ToDestroy>(title);
+
         //Read high scores from the file
         std::vector<int> scores;
         std::ifstream inFile("../Source/GAME/highscores.txt");
@@ -405,7 +411,7 @@ using namespace GAME;
 
             for (auto display : displayView)
             {
-                DRAW::PositionCamera(registry, 100, display);
+                DRAW::PositionCamera(registry, 120, display);
             }
         }
 

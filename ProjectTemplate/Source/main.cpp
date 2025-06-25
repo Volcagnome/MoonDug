@@ -129,7 +129,7 @@ void GraphicsBehavior(entt::registry& registry)
 	registry.emplace<GW::CORE::GEventResponder>(display, shutdown.Relinquish());
 
 	// Create a camera and emplace it
-	DRAW::PositionCamera(registry, 110, display);
+	DRAW::PositionCamera(registry, 120, display);
 }
 
 // This function will be called by the main loop to update the gameplay
