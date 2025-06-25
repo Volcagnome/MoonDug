@@ -173,7 +173,6 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 	}
 
 	SpawnLevelCounters(registry, currentlevel);
-
 }
 
 void SpawnLevelCounters(entt::registry& registry, int level)

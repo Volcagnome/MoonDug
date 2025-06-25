@@ -18,6 +18,7 @@ namespace GAME
 	struct HoseAttached {};
 	struct Cheese {}; // Add this tag for Cheese entities
 	struct LevelCounter {};
+	struct TitleScene {};
 
 	///*** Components ***///
 	struct Player {float attackCooldown; float speed; };

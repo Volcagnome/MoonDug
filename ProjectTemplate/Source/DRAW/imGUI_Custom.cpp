@@ -396,6 +396,17 @@ using namespace GAME;
         {
             GameStates::currentState = GameState::TITLE;
             Reset(registry);
+
+            auto titleScene = registry.create();
+            GAME::InitializeGameEntity(registry, titleScene, "Title");
+            registry.emplace<GAME::TitleScene>(titleScene);
+
+            auto displayView = registry.view<DRAW::Camera>();
+
+            for (auto display : displayView)
+            {
+                DRAW::PositionCamera(registry, 100, display);
+            }
         }
 
         ImGui::End();

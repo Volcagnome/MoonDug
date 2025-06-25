@@ -116,5 +116,7 @@ namespace DRAW
 		std::map<std::string, MeshCollection> modelData;
 	};
 
+	void PositionCamera(entt::registry& registry, float xValue, entt::entity& displayEntity);
+
 } // namespace DRAW
 #endif // !DRAW_COMPONENTS_H

@@ -101,6 +101,24 @@ namespace DRAW
 		}
 	}
 
+
+	void PositionCamera(entt::registry& registry, float xValue, entt::entity& displayEntity)
+	{
+		// Create a camera and emplace it
+		GW::MATH::GMATRIXF initialCamera;
+		GW::MATH::GVECTORF translate = { xValue,  47.0f, -0.01f };
+		GW::MATH::GVECTORF lookat = { xValue, 0.0f, 0.0f };
+		GW::MATH::GVECTORF up = { 0.0f, 1.0f, 0.0f };
+		GW::MATH::GMatrix::TranslateGlobalF(initialCamera, translate, initialCamera);
+		GW::MATH::GMatrix::LookAtLHF(translate, lookat, up, initialCamera);
+		// Inverse to turn it into a camera matrix, not a view matrix. This will let us do
+		// camera manipulation in the component easier
+		GW::MATH::GMatrix::InverseF(initialCamera, initialCamera);
+		registry.emplace_or_replace<DRAW::Camera>(displayEntity,
+			DRAW::Camera{ initialCamera });
+	}
+
+
 	CONNECT_COMPONENT_LOGIC() {
 		// register the Window component's logic
 		registry.on_construct<CPULevel>().connect<Construct_CPULevel>();

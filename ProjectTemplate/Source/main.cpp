@@ -12,6 +12,7 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_vulkan.h"
+#include "GAME/GameStates.h"
 
 #pragma comment(lib, "winmm.lib")
 
@@ -128,20 +129,8 @@ void GraphicsBehavior(entt::registry& registry)
 	registry.emplace<GW::CORE::GEventResponder>(display, shutdown.Relinquish());
 
 	// Create a camera and emplace it
-	GW::MATH::GMATRIXF initialCamera;
-	GW::MATH::GVECTORF translate = { 0.0f,  47.0f, -0.01f };//45.0f, -5.0f };
-	GW::MATH::GVECTORF lookat = { 0.0f, 0.0f, 0.0f };
-	GW::MATH::GVECTORF up = { 0.0f, 1.0f, 0.0f };
-	GW::MATH::GMatrix::TranslateGlobalF(initialCamera, translate, initialCamera);
-	GW::MATH::GMatrix::LookAtLHF(translate, lookat, up, initialCamera);
-	// Inverse to turn it into a camera matrix, not a view matrix. This will let us do
-	// camera manipulation in the component easier
-	GW::MATH::GMatrix::InverseF(initialCamera, initialCamera);
-	registry.emplace<DRAW::Camera>(display,
-		DRAW::Camera{ initialCamera });
+	DRAW::PositionCamera(registry, 110, display);
 }
-
-
 
 // This function will be called by the main loop to update the gameplay
 // It will be responsible for updating the VulkanInstances and any other gameplay components
@@ -168,8 +157,9 @@ void GameplayBehavior(entt::registry& registry)
 	registry.emplace<GAME::Level>(gameManager, level);
 	GAME::SetupGameLevels(registry, level.currentLevel, tileSpacing);
 
-	//Prints initial score to console
-	GAME::AddScore(registry, 0);
+	auto titleScene = registry.create();
+	GAME::InitializeGameEntity(registry, titleScene, "Title");
+	registry.emplace<GAME::TitleScene>(titleScene);
 
 	waveOutSetVolume(NULL, 0x10001000);
 	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);
@@ -215,13 +205,12 @@ void MainLoopBehavior(entt::registry& registry)
 			DispatchMessage(&msg);
 		}
 
-
 		// TODO : Update Game
 
 		auto gameManagerView = registry.view<GAME::GameManager>();
 		for (auto entity : gameManagerView)
 		{
-			if (!registry.all_of<GAME::GameOver>(entity))
+			if (!registry.all_of<GAME::GameOver>(entity) && GameStates::currentState == GameState::PLAYING)
 			{
 				registry.patch<GAME::GameManager>(entity);
 			}

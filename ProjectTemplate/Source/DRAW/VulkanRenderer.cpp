@@ -13,6 +13,7 @@
 #include "../UTIL/Utilities.h"
 #include "../GAME/GameStates.h"
 #include "../GAME/GameComponents.h"
+#include "../GAME/GameManager.h"
 
 namespace DRAW
 {
@@ -545,6 +546,7 @@ namespace DRAW
 			// ==== TITLE SCREEN UI ====
 			//
 		if (GameStates::currentState == GameState::TITLE) {
+			
 			ImGuiIO& io = ImGui::GetIO();
 			ImVec2 windowSize = io.DisplaySize;
 			ImVec2 titleWindowSize(300, 220); // Estimate, tweak as needed
@@ -562,6 +564,12 @@ namespace DRAW
 
 			if (ImGui::Button("Start Game", ImVec2(200, 40))) {
 				GameStates::currentState = GameState::PLAYING;
+
+				auto titleView = registry.view<GAME::TitleScene>();
+				for (auto scene : titleView)
+					registry.emplace_or_replace<GAME::ToDestroy>(scene);
+
+				DRAW::PositionCamera(registry, 0, entity);
 			}
 			ImGui::Spacing();
 			if (ImGui::Button("Quit", ImVec2(200, 40))) {
@@ -580,8 +588,7 @@ namespace DRAW
 		//
 		// ==== NORMAL GAME RENDERING ====
 		//
-		// Only run normal game logic if we're not on the title screen!
-		if (GameStates::currentState == GameState::PLAYING) {
+		
 			// Update uniform and storage buffers
 			registry.patch<VulkanUniformBuffer>(entity);
 
@@ -645,15 +652,17 @@ namespace DRAW
 
 			// UI rendering functions for gameplay
 
-			RenderScore(registry);
-			RenderPlayerLives(registry);
-			RenderLoseScreen(registry);
-			RenderPauseScreen(registry);
-			RenderWinScreen(registry);
-		}
+			if (GameStates::currentState == GameState::PLAYING)
+			{
+				RenderScore(registry);
+				RenderPlayerLives(registry);
+				RenderLoseScreen(registry);
+				RenderPauseScreen(registry);
+				RenderWinScreen(registry);
+			}
 
-		if(GameStates::currentState == GameState::HIGHSCORES)
-			RenderHighScores(registry);
+			if(GameStates::currentState == GameState::HIGHSCORES)
+				RenderHighScores(registry);
 
 
 		//
