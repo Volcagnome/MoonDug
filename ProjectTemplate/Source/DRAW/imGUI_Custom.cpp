@@ -28,7 +28,11 @@ using namespace GAME;
             const Score& score = view.get<Score>(entity);
 
             //Sets the PlayerScore size
-            ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
+            ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+            float windowX = (displaySize.x * 0.5f);
+            float windowY = 10.0f;
+
+            ImGui::SetNextWindowPos(ImVec2(windowX, windowY), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
 
             //Makes the window background and border transparent
             ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
@@ -159,13 +163,14 @@ using namespace GAME;
         if (ImGui::Button("Restart"))
         {
             state.showLoseScreen = false;
-
+            GAME::CancelHose(registry);
             for (auto e : registry.view<GAME::GameOver>()) registry.remove<GAME::GameOver>(e);
             for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
             for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
-            GAME::CancelHose(registry);
+            for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
+   
             GAME::ClearNodeVector(registry);
 
             auto scoreView = registry.view<Score, GameManager>();
@@ -299,6 +304,7 @@ using namespace GAME;
             for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
             for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
             for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
+            for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
 			
             GAME::ClearNodeVector(registry);
 

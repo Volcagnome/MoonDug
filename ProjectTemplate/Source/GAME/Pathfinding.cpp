@@ -172,9 +172,10 @@ namespace GAME
 	void Update_EnemyPaths(entt::registry& registry, double deltaTime, entt::entity enemy)
 	{
 		Inflation infl = registry.get<Inflation>(enemy);
+		Enemy enemyComp = registry.get<Enemy>(enemy);
 
-		//If enemy is currentlly inflated, skips pathfinding
-		if (infl.inflationLevel > 0)
+		//If enemy is currentlly inflated or squished, skips pathfinding
+		if (infl.inflationLevel > 0 || enemyComp.isSquished)
 			return;
 
 		Path& pathComp = registry.get<Path>(enemy);
@@ -197,7 +198,6 @@ namespace GAME
 		if (!registry.any_of<Patrol>(enemy))
 		{
 			std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-			Enemy enemyComp = registry.get<Enemy>(enemy);
 
 			Patrol patrolComp;
 			float coolMin = (*config).at("CommonEnemyStats").at("patrolCooldownMin").as<float>();
@@ -364,6 +364,7 @@ namespace GAME
 
 		GVECTORF enemyPos = trans.objectTransform.row4;
 
+		//If enemy has been squished, skips updating the velocity (its velocity should now be matchiing the rock's)
 		if (enemyComp.isSquished)
 			return;
 

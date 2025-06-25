@@ -5,6 +5,7 @@
 #include "../UTIL/Utilities.h"
 
 
+void SpawnLevelCounters(entt::registry& registry, int level);
 
 void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float tileSpacing)
 {
@@ -60,8 +61,6 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 		GAME::Transform& Enemy2trans = registry.get<GAME::Transform>(enemy2);
 		Enemy2trans.objectTransform.row4.x = -30;
 		Enemy2trans.objectTransform.row4.z = -22;
-		
-
 
 		break;
 	}
@@ -172,4 +171,25 @@ void GAME::SetupGameLevels(entt::registry& registry, int currentlevel, float til
 	default:
 		break;
 	}
+
+	SpawnLevelCounters(registry, currentlevel);
+
+}
+
+void SpawnLevelCounters(entt::registry& registry, int level)
+{
+	float xValue = -43.0;
+
+	for (int i = 0; i < level; i++)
+	{
+		auto levelCounter = registry.create();
+		GAME::Transform counterTrans;
+		GMatrix::IdentityF(counterTrans.objectTransform);
+		counterTrans.objectTransform.row4 = { xValue,0,32.5f,1 };
+		InitializeGameEntity(registry, levelCounter, "SpacePlant", counterTrans);
+		registry.emplace<GAME::LevelCounter>(levelCounter);
+
+		xValue += 4.0;
+	}
+	
 }

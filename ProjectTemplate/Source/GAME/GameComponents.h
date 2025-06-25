@@ -17,6 +17,7 @@ namespace GAME
 	struct HoseEnd {};
 	struct HoseAttached {};
 	struct Cheese {}; // Add this tag for Cheese entities
+	struct LevelCounter {};
 
 	///*** Components ***///
 	struct Player {float attackCooldown; float speed; };
@@ -81,6 +82,7 @@ namespace GAME
 		bool inDirtTile = true; 
 		bool hitBottom = false; 
 		std::vector<entt::entity> squishedEnemies;
+		float pointMult = 0;
 	};
 	struct Wiggle 
 	{

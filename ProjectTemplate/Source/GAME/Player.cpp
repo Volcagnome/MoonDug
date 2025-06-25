@@ -5,6 +5,7 @@
 #include "../CCL.h"
 #include "../../entt-3.13.1/single_include/entt/entt.hpp"
 #include "../UTIL/Utilities.h" 
+#include <mmsystem.h>
 
 
 namespace GAME
@@ -16,7 +17,6 @@ namespace GAME
 	void RetractHose(entt::registry& registry, entt::entity player);
 	void UpdateHoseWeapon(entt::registry& registry, entt::entity player, double deltaTime);
 	void AttachedHoseAttack(entt::registry& registry, HoseWeapon& hoseWeapon, entt::entity player);
-	bool IsCurrentlyOverlapping(entt::registry& registry, entt::entity player);
 
 		void Update_Player(entt::registry& registry, entt::entity player)
 		{
@@ -167,7 +167,11 @@ namespace GAME
 				transform.objectTransform.row2 = { 0, 1, 0, 0 };
 				transform.objectTransform.row3 = { sin(radians), 0, cos(radians), 0 };
 
-				CancelHose(registry);
+				HoseWeapon hose = registry.get<HoseWeapon>(player);
+					
+				if(hose.hoseSegs.size() > 0)
+					CancelHose(registry);
+				
 
 			}
 		}
@@ -224,29 +228,23 @@ namespace GAME
 
 					if (isWiggling)
 					{
-						// Compute movement direction (predictedPos - currentPos)
+						//Compute movement direction
 						GVECTORF movementVec;
 						GVector::SubtractVectorF(predictedPos, playerColliderCurrent.center, movementVec);
-
-						// Normalize movementVec if needed (optional)
-						// GVector::NormalizeF(movementVec, movementVec);
-
-						// Get vector from player to rock
+					
+						//Get direction from player to rock
 						GVECTORF toRock;
 						GVector::SubtractVectorF(obsCollider.center, playerColliderCurrent.center, toRock);
 
-						// Normalize toRock (optional)
-						// GVector::NormalizeF(toRocaaak, toRock);
-
-						// Determine if moving upward into rock
+						//Determine if moving upward into rock
 						float dot;
 						GVector::DotF(movementVec, toRock, dot);
 
-						// Block only if moving upward into the rock (same general direction)
+						//Block only if moving upward into the rock (same general direction)
 						if (dot > 0 && movementVec.y >= 0.0f)
-							return true; // block upward movement
+							return true; //block upward movement
 						else
-							return false; // allow lateral or downward escape
+							return false; //allow lateral or downward escape
 					}
 
 					currentlyOverlappingRock = true;
@@ -254,11 +252,11 @@ namespace GAME
 				}
 			}
 
-			// If currently overlapping rock, allow movement to escape it
+			//If currently overlapping rock, allow movement to escape it
 			if (currentlyOverlappingRock)
-				return false; // No collision, movement allowed
+				return false; //No collision, movement allowed
 
-			// Otherwise check predicted position collision normally
+			//Otherwise check predicted position collision normally
 			GW::MATH::GMATRIXF predictedTrans = playerTrans;
 			predictedTrans.row4.x = predictedPos.x;
 			predictedTrans.row4.y = predictedPos.y;
@@ -276,10 +274,10 @@ namespace GAME
 				GW::MATH::GCollision::TestOBBToOBBF(playerColliderPredicted, obsCollider, result);
 
 				if (result == GW::MATH::GCollision::GCollisionCheck::COLLISION)
-					return true; // Collision blocks movement
+					return true; //Collision blocks movement
 			}
 
-			return false; // No collision, movement allowed
+			return false; //No collision, movement allowed
 		}
 
 		//Adds one segment to the hose
@@ -413,6 +411,9 @@ namespace GAME
 			if (infl.inflationLevel > infl.maxInflation)
 			{
 				KillEnemy(registry, hoseWeapon.attachedEnemy);
+
+				mciSendString(L"open \"../Audio/Enemy_Pop.wav\" type waveaudio alias popkill", NULL, 0, NULL);
+				mciSendString(L"play popkill from 0", NULL, 0, NULL);
 
 				hoseWeapon.attachedEnemy = entt::null;
 

@@ -87,6 +87,7 @@ namespace GAME
 				for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
 				for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
+				for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
 
 				GAME::ClearNodeVector(registry);
 
@@ -439,7 +440,10 @@ namespace GAME
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				if (result == GCollision::GCollisionCheck::COLLISION) {
+				Inflation inf = registry.get<Inflation>(enemy);
+
+
+				if (result == GCollision::GCollisionCheck::COLLISION && inf.inflationLevel <= 0) {
 
 					//Collision occurred, do stuff here
 
@@ -582,8 +586,11 @@ namespace GAME
 					Transform rockTrans = registry.get<Transform>(rock);
 					Enemy& enemyComp = registry.get<Enemy>(enemy);
 
-					if (registry.any_of<Velocity>(rock) && enemyTrans.objectTransform.row4.z < rockTrans.objectTransform.row4.z && !enemyComp.isSquished)
+					if (registry.any_of<Velocity>(rock) && enemyTrans.objectTransform.row4.z < rockTrans.objectTransform.row4.z && !enemyComp.isSquished && !registry.try_get<Ghost>(enemy))
 					{
+						mciSendString(L"open \"../Audio/Enemy_Squish.wav\" type waveaudio alias squishkill", NULL, 0, NULL);
+						mciSendString(L"play squishkill from 0", NULL, 0, NULL);
+
 						enemyComp.isSquished = true;
 
 						DropRock& rockComp = registry.get<DropRock>(rock);
@@ -872,9 +879,6 @@ namespace GAME
 		Enemy enemyComp = registry.get<Enemy>(enemy);
 
 		AddScore(registry, enemyComp.killPoints);
-
-		mciSendString(L"open \"../Audio/Enemy_Death.wav\" type waveaudio alias kill", NULL, 0, NULL);
-		mciSendString(L"play kill from 0", NULL, 0, NULL);
 	}
 
 
@@ -890,7 +894,7 @@ namespace GAME
 
 		std::string name = "";
 
-		//Concatenate's correct ini entry using enemy type and inflation level
+		//Concatenates correct ini entry using enemy type and inflation level
 		if (origInfl.inflationLevel > 0)
 			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(origInfl.inflationLevel);
 		else
@@ -1188,7 +1192,9 @@ namespace GAME
 					{
 						auto rock = registry.create();
 						InitializeGameEntity(registry, rock, "Rock",trans);
-						registry.emplace<DropRock>(rock);
+						DropRock drop;
+						drop.pointMult = (*config).at("Rock").at("pointMult").as<float>();
+						registry.emplace<DropRock>(rock,drop);
 						registry.emplace<Obstacle>(rock);
 						registry.emplace<Coordinates>(rock, coords);
 						registry.emplace<Obstacle>(tile);
@@ -1302,7 +1308,7 @@ namespace GAME
 				if (!rockComp.inDirtTile)
 					vec->pathNodes[rockCoords.row][rockCoords.column]->isWalkable = true;
 
-				else //if its falling out of its starting tile, toggles the associated pathnode's hasRock bool so the player is able to destroy it
+				else //if its falling out of its starting tile, toggles the hasRock bool on its path node so the player is able to destroy it
 				{
 					vec->pathNodes[rockCoords.row][rockCoords.column]->hasRock = false;
 				}
@@ -1310,9 +1316,10 @@ namespace GAME
 				return;
 			}
 
+			//If not done wigglin, calculates amount and direction to rotate the rock this frame
 			wig.currentOffset += wig.wiggleSpeed * deltaTime * wig.wiggleDir;
 
-			//Reverse direction if limits reached
+			//If it reaches max wiggle in the current direction, reverses direction
 			if (wig.currentOffset >= wig.maxOffset) {
 				wig.currentOffset = wig.maxOffset;
 				wig.wiggleDir = -1;
@@ -1322,6 +1329,7 @@ namespace GAME
 				wig.wiggleDir = 1;
 			}
 
+			//Applies wiggle
 			GW::MATH::GMatrix::RotateYLocalF(trans.objectTransform, G_DEGREE_TO_RADIAN(wig.currentOffset), trans.objectTransform);
 	}
 
@@ -1339,8 +1347,11 @@ namespace GAME
 
 		if (auto parentCoords = registry.try_get<Coordinates>(rock))
 		{
+			//Checks if it has left its starting tile
 			if (parentCoords->row != rockCoords.row)
 			{
+
+				//If so, finds its parent tile, and removes the Obstacle component so the player can collide with and destroy the tile
 				auto rockTileView = registry.view<Tile, Obstacle>();
 				for (auto tile : rockTileView)
 				{
@@ -1356,28 +1367,31 @@ namespace GAME
 			}
 		}
 
+		//Checks if it has hit the bottom of the play area
 		if (tileBelowCoords.row < vec->pathNodes.size())
 		{
+
 			PathNode* tileBelow = CoordinatesToPathNode(registry, tileBelowCoords);
 
+			//If the tile below is walkable, exits function and keeps on fallin
 			if (tileBelow->isWalkable)
 			{
 				return;
 			}
-			else
+			else//Otherwise, if it has reached an undestroyed tile,
 			{
 				GVECTORF currentTilePos = CoordinatesToPathNode(registry, rockCoords)->position;
-				if (trans.objectTransform.row4.z <= currentTilePos.z + 0.01f)
+				if (trans.objectTransform.row4.z <= currentTilePos.z + 0.01f)     //continues moving until it reaches the center of the tile its currently in
 				{
 					registry.remove<Falling>(rock);
-					registry.remove<Velocity>(rock);
+					registry.remove<Velocity>(rock);                      //removes its Falling and Velocity components to stop its movement
 					DropRock& rockComp = registry.get<DropRock>(rock);
-					rockComp.tileBelow = tileBelow;
-					currentNode->isWalkable = false;
+					rockComp.tileBelow = tileBelow;						//Gets a reference to the tile below it so it can monitor when that tile gets destroyed
+					currentNode->isWalkable = false;					//and sets the node it is currently in to unwalkable
 				}
 			}
 		}
-		else
+		else //If it has reached the bottom of the map does all of the above except get a reference to the tile below because there is none
 		{
 			rockComp.hitBottom = true;
 			GVECTORF currentTilePos = CoordinatesToPathNode(registry, rockCoords)->position;
@@ -1389,10 +1403,16 @@ namespace GAME
 			}
 		}
 		
+		//Checks if it managed to hit any enemies on the way down, if so, kills 'em
 		if (rockComp.squishedEnemies.size() > 0)
 		{
 			for (auto enemy : rockComp.squishedEnemies)
+			{
+				Enemy& enemyComp = registry.get<Enemy>(enemy);
+				enemyComp.killPoints = enemyComp.killPoints * rockComp.pointMult;
+
 				KillEnemy(registry, enemy);
+			}
 
 			rockComp.squishedEnemies.clear();
 		}
@@ -1535,6 +1555,7 @@ namespace GAME
 		for (auto e : registry.view<Enemy>()) registry.destroy(e);
 		for (auto e : registry.view<Player>()) registry.destroy(e);
 		for (auto e : registry.view<DropRock>()) registry.destroy(e);
+		for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
 
 		ClearNodeVector(registry);
 	}
@@ -1546,7 +1567,7 @@ namespace GAME
 		{
 			HoseWeapon& hoseWeapon = registry.get<HoseWeapon>(player);
 
-			if (hoseWeapon.currentLength > 0)
+			if (hoseWeapon.hoseSegs.size() > 0)
 			{
 				for (auto seg : hoseWeapon.hoseSegs)
 					registry.emplace_or_replace<ToDestroy>(seg);
@@ -1555,7 +1576,7 @@ namespace GAME
 				hoseWeapon.currentLength = 0;
 			}
 
-			if (registry.all_of<HoseExtRet>(player))
+			if (registry.any_of<HoseExtRet>(player))
 				registry.remove<HoseExtRet>(player);
 
 			if (hoseWeapon.attachedEnemy != entt::null)
