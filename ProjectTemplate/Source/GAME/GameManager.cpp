@@ -77,7 +77,6 @@ namespace GAME
 		auto checkEnemyView = registry.view<Enemy>();
 		if (checkEnemyView.size() == 0)
 		{
-
 			auto levelView = registry.view<Level>();
 			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
 			if (level.currentLevel < 3)
@@ -91,10 +90,16 @@ namespace GAME
 
 				GAME::ClearNodeVector(registry);
 
-
-
 				level.currentLevel++;
 				level.cheeseSpawnedThresholds.clear();
+
+				auto scoreView = registry.view<GAME::Score, GAME::GameManager>();
+				if (scoreView.begin() != scoreView.end()) {
+					auto manager = *scoreView.begin();
+					int currentScore = registry.get<GAME::Score>(manager).value;
+					level.startingScore = currentScore;
+				}
+
 				GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
 			}
 			else if (level.currentLevel = 3)
@@ -1396,14 +1401,13 @@ namespace GAME
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry) {
-		static const std::vector<int> thresholds = { 100, 800, 1200, 1900 };
+		static const std::vector<int> thresholds = { 100, 900, 1900, 2500, 3000 };
 
 		auto levelView = registry.view<GAME::Level>();
 		if (levelView.empty()) return;
 		auto levelEntity = *levelView.begin();
 		auto& level = levelView.get<GAME::Level>(levelEntity);
 
-		// Get score from GameManager (not Player)
 		int playerScore = 0;
 		auto scoreView = registry.view<GAME::Score, GAME::GameManager>();
 		for (auto manager : scoreView) {
@@ -1411,36 +1415,32 @@ namespace GAME
 			break;
 		}
 
-		// Find player position and transform
-		GW::MATH::GVECTORF playerPos = { 0.f, 0.f, 0.f, 1.f };
-		GW::MATH::GMATRIXF playerTransformMatrix;
-		bool foundPlayer = false;
-		auto playerView = registry.view<GAME::Player, GAME::Transform>();
-		if (playerView.begin() != playerView.end()) {
-			auto playerEntity = *playerView.begin();
-			const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-			playerPos = playerTransform.objectTransform.row4;
-			playerTransformMatrix = playerTransform.objectTransform;
-			foundPlayer = true;
+		// Find center of the map
+		GW::MATH::GVECTORF centerPos = { 0.f, 0.f, 0.f, 1.f };
+		auto nodeVecView = registry.view<GAME::NodeVector>();
+		if (!nodeVecView.empty()) {
+			auto& nodeVec = nodeVecView.get<GAME::NodeVector>(*nodeVecView.begin());
+			int rows = nodeVec.pathNodes.size();
+			int cols = (rows > 0) ? nodeVec.pathNodes[0].size() : 0;
+			int centerRow = rows / 2;
+			int centerCol = cols / 2;
+			if (rows > 0 && cols > 0) {
+				centerPos = nodeVec.pathNodes[centerRow][centerCol]->position;
+			}
 		}
 
 		for (int threshold : thresholds) {
-			if (playerScore >= threshold && level.cheeseSpawnedThresholds.find(threshold) == level.cheeseSpawnedThresholds.end()) {
-				// Spawn cheese near player
+			// === MODIFIED: Only count points earned THIS level ===
+			int pointsThisLevel = playerScore - level.startingScore;
+			if (pointsThisLevel >= threshold && level.cheeseSpawnedThresholds.find(threshold) == level.cheeseSpawnedThresholds.end()) {
+				// Spawn cheese at map center
 				auto cheese = registry.create();
 				GAME::InitializeGameEntity(registry, cheese, "Collectible");
 
-				if (auto* t = registry.try_get<GAME::Transform>(cheese); foundPlayer && t) {
-					// Get player's forward vector (row2)
-					GW::MATH::GVECTORF forward = playerTransformMatrix.row2;
-					GW::MATH::GVECTORF normForward;
-					GW::MATH::GVector::NormalizeF(forward, normForward);
-
-					// Spawn cheese 2 units in front of player
-					float distance = 2.0f;
-					t->objectTransform.row4.x = playerPos.x + normForward.x * distance;
-					t->objectTransform.row4.y = playerPos.y + normForward.y * distance;
-					t->objectTransform.row4.z = playerPos.z + normForward.z * distance;
+				if (auto* t = registry.try_get<GAME::Transform>(cheese)) {
+					t->objectTransform.row4.x = centerPos.x;
+					t->objectTransform.row4.y = centerPos.y;
+					t->objectTransform.row4.z = centerPos.z;
 				}
 
 				registry.emplace<GAME::Cheese>(cheese);
