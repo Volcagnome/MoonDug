@@ -1,10 +1,10 @@
 X 0 X X X X X X X X X X X X X X X
+X 0 X X R X X X X X X X X X 0 0 X
 X 0 X X X X X X X X X X X X 0 0 X
-X 0 X X X X X X X X X X X X 0 0 X
+X X X X X X X X X R R X X X X X X
 X X X X X X X X X X X X X X X X X
-X X X X X X X X X X X X X X X X X
-X X X X X X X X X 0 0 X X X X X X
-X X X X X X X X X 0 0 X X X X X X
+X X X X X X X X X 0 0 R X X X X R
+X X X X X X X X X 0 0 R X X X X X
 X X X X X X X X X X X X X X X X X
 X X 0 X X X X X X X X X X X X 0 X
 X 0 0 0 X X X X X X X X X X 0 0 X
