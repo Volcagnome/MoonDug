@@ -10,6 +10,8 @@
 #include <cstdlib>
 #include "../GAME/GameStates.h"
 #include "GameStates.h"
+#include <shlobj.h>
+#include <filesystem>
 
 #pragma comment(lib, "winmm.lib")
 
@@ -1111,7 +1113,7 @@ namespace GAME
 	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry)
 	{
 		//Opens level txt file from passed filepath
-		std::fstream file(filepath);
+		std::ifstream file(filepath);
 		std::vector<std::vector<PathNode*>> layout;
 
 		//Checks that file was successfully accessed
@@ -1508,43 +1510,52 @@ namespace GAME
 
 	void RecordHighScore(entt::registry& registry)
 	{
-		std::string highScorePath = "../Scores/highscores.txt";
-
-		//Gets game manager
-		auto managerView = registry.view<Score, HighScore>();
-		for (auto manager : managerView)
+		//Gets the filepath to Documents\MoonDug\highscores.txt 
+		char documentsPath[MAX_PATH];
+		if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, SHGFP_TYPE_CURRENT, documentsPath)))
 		{
-			//Gets score components
-			HighScore& highScoreComp = registry.get<HighScore>(manager);
-			Score& currentScoreComp = registry.get<Score>(manager);
+			std::filesystem::path highScorePath = std::filesystem::path(documentsPath) / "MoonDug" / "highscores.txt";
 
-			std::vector<int> scores;
-			std::ifstream inFile(highScorePath);
-			int score;
-			while (inFile >> score)
-				scores.push_back(score);
+			//Create the directory if it does not already exist (first time entering a high score)
+			std::filesystem::create_directories(highScorePath.parent_path());
 
-			inFile.close();
-
-			scores.push_back(currentScoreComp.value);
-
-			std::sort(scores.begin(), scores.end(), std::greater<int>());
-
-			if (scores.size() > highScoreComp.maxHighScores)
-				scores.resize(highScoreComp.maxHighScores);
-
-			std::ofstream outFile(highScorePath, std::ios::trunc);
-			if (!outFile.is_open())
+			auto managerView = registry.view<Score, HighScore>();
+			for (auto manager : managerView)
 			{
-				std::cerr << "Failed to open highscores.txt for writing.\n";
-				return;
-			}
+				HighScore& highScoreComp = registry.get<HighScore>(manager);
+				Score& currentScoreComp = registry.get<Score>(manager);
 
-			for (int s : scores)
-			{
-				outFile << s << "\n";
+				//Reads in any existing highscores into a vector
+				std::vector<int> scores;
+				std::ifstream inFile(highScorePath);
+				int score;
+				while (inFile >> score)
+					scores.push_back(score);
+				inFile.close();
+
+				//Adds new score, sorts highest to lowest then limits list to the maxHighScores amount
+				scores.push_back(currentScoreComp.value);
+				std::sort(scores.begin(), scores.end(), std::greater<int>());
+				if (scores.size() > highScoreComp.maxHighScores)
+					scores.resize(highScoreComp.maxHighScores);
+
+			
+				std::ofstream outFile(highScorePath, std::ios::trunc);
+				if (!outFile.is_open())
+				{
+					std::cout << "Failed to open highscores.txt for writing.\n";
+					return;
+				}
+				
+				//Writes scores back into highscores.txt
+				for (int s : scores)
+					outFile << s << "\n";
+				outFile.close();
 			}
-			outFile.close();
+		}
+		else
+		{
+			std::cout << "Could not locate the Documents folder.\n";
 		}
 	}
 

@@ -13,6 +13,7 @@
 #include <mmsystem.h>
 #include <windows.h>
 #include "../GAME/GameStates.h"
+#include <shlobj.h>
 
 
 #pragma comment(lib, "winmm.lib")
@@ -341,22 +342,33 @@ using namespace GAME;
 
     void RenderHighScores(entt::registry& registry)
     {
-
+        //Destroys tile screen model if already rendered
         auto titleView = registry.view<TitleScene>();
 
         for (auto title : titleView)
             registry.emplace_or_replace<ToDestroy>(title);
 
-        //Read high scores from the file
+        //Gets the filepath to the highscores.txt and reads the scores into a vector
+        char documentsPath[MAX_PATH];
         std::vector<int> scores;
-        std::ifstream inFile("../Scores/highscores.txt");
-        int score;
-        while (inFile >> score) {
-            scores.push_back(score);
-        }
-        inFile.close();
 
-        //Sort scores descending
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, SHGFP_TYPE_CURRENT, documentsPath)))
+        {
+            std::filesystem::path highScorePath = std::filesystem::path(documentsPath) / "MoonDug" / "highscores.txt";
+            std::ifstream inFile(highScorePath);
+            int score;
+            while (inFile >> score) {
+                scores.push_back(score);
+            }
+            inFile.close();
+        }
+        else
+        {
+            std::cout << "Failed to locate Documents folder for reading high scores.\n";
+
+        }
+
+        //Sort scores in descending order
         std::sort(scores.begin(), scores.end(), std::greater<int>());
 
         //Start ImGui window
@@ -383,6 +395,7 @@ using namespace GAME;
         ImGui::SetWindowFontScale(1.5f);
         ImGui::NewLine();
 
+        //Prints all scores
         for (auto& s : scores)
         {
             std::string scoreStr = std::to_string(s);
