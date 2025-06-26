@@ -495,7 +495,6 @@ namespace GAME
 						invul.cooldown = config->at("Player").at("invulnPeriod").as<float>();
 						registry.emplace<GAME::Invul>(player, invul);
 
-						std::cout << "Bullet hit! Player HP: " << playerHealth.hp << std::endl;
 					}
 
 					//Clean up the bullet
@@ -580,7 +579,6 @@ namespace GAME
 						break;
 					}
 					registry.emplace_or_replace<ToDestroy>(cheese);
-					std::cout << "Cheese collected!" << std::endl;
 
 					mciSendString(L"open \"../Audio/Cheese_Pickup.wav\" type waveaudio alias cheese", NULL, 0, NULL);
 					mciSendString(L"play cheese from 0", NULL, 0, NULL);
