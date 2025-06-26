@@ -349,7 +349,7 @@ using namespace GAME;
 
         //Read high scores from the file
         std::vector<int> scores;
-        std::ifstream inFile("../Source/GAME/highscores.txt");
+        std::ifstream inFile("../Scores/highscores.txt");
         int score;
         while (inFile >> score) {
             scores.push_back(score);

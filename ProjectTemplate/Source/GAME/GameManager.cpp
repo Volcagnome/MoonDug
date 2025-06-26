@@ -1510,7 +1510,7 @@ namespace GAME
 
 	void RecordHighScore(entt::registry& registry)
 	{
-		std::string highScorePath = "../Source/GAME/highscores.txt";
+		std::string highScorePath = "../Scores/highscores.txt";
 
 		//Gets game manager
 		auto managerView = registry.view<Score, HighScore>();
