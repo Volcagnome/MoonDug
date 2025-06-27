@@ -299,9 +299,13 @@ namespace GAME
 
 		for (auto velocityEntity : velocityEntityView)
 		{
+			
+
 			if (auto infl = registry.try_get<Inflation>(velocityEntity))
 			{
-				if (infl->inflationLevel > 0)
+				Enemy& enemyComp = registry.get<Enemy>(velocityEntity);
+
+				if (infl->inflationLevel > 0 && !enemyComp.isSquished)
 					continue;
 			}
 
@@ -325,6 +329,10 @@ namespace GAME
 		{
 			Deflate& def = registry.get<Deflate>(infEnemy);
 			Inflation& inf = registry.get<Inflation>(infEnemy);
+			Enemy enemyComp = registry.get<Enemy>(infEnemy);
+
+			if (enemyComp.isSquished)
+				continue;
 
 			def.cooldown -= deltaTime;
 
@@ -612,6 +620,9 @@ namespace GAME
 
 						DropRock& rockComp = registry.get<DropRock>(rock);
 						rockComp.squishedEnemies.push_back(enemy);
+
+						if (registry.all_of<Deflate>(entity))
+							registry.remove<Deflate>(entity);
 
 						Velocity& enemyVel = registry.get<Velocity>(enemy);
 						Velocity& rockVel = registry.get<Velocity>(rock);
@@ -905,7 +916,7 @@ namespace GAME
 	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity)
 	{
 		//Gets Inflation component
-		Inflation& origInfl = registry.get<Inflation>(entity);
+		Inflation& infl = registry.get<Inflation>(entity);
 
 		//Get's enemy's transform and Enemy component
 		Transform& trans = registry.get<Transform>(entity);
@@ -914,43 +925,22 @@ namespace GAME
 		std::string name = "";
 
 		//Concatenates correct ini entry using enemy type and inflation level
-		if (origInfl.inflationLevel > 0)
-			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(origInfl.inflationLevel);
+		if (infl.inflationLevel > 0)
+			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(infl.inflationLevel);
 		else
 			name = "Enemy" + std::to_string(enemy.enemyType);
 
-		//Creates new enemy, initializes with original enemy's transform, enemy type and inflation level. 
-		auto newEnemy = registry.create();
-		registry.emplace<GAME::Enemy>(newEnemy, enemy);
-		InitializeGameEntity(registry, newEnemy, name, trans);
-		InitializeEnemy(registry, newEnemy);
-		Inflation& newInfl = registry.get<Inflation>(newEnemy);
-		newInfl.inflationLevel = origInfl.inflationLevel;
-
-		//If hose was attached to original enemy, attaches to new enemy
-		if (registry.all_of<HoseAttached>(entity))
-		{
-			registry.emplace<HoseAttached>(newEnemy);
-
-			auto hoseView = registry.view<HoseWeapon>();
-			for (auto player : hoseView)
-			{
-				//Sets hose's attachedEnemy to new enemy
-				HoseWeapon& hose = registry.get<HoseWeapon>(player);
-				hose.attachedEnemy = newEnemy;
-			}
-		}
+		InitializeGameEntity(registry, entity, name, trans);
 
 		//If enemy's inflation is greater than 0 starts Deflation cooldown
-		if (newInfl.inflationLevel > 0)
+		if (infl.inflationLevel > 0)
 		{
 			Deflate def;
-			def.cooldown = newInfl.deflationCooldown;
-			registry.emplace_or_replace<Deflate>(newEnemy, def);
+			def.cooldown = infl.deflationCooldown;
+			registry.emplace_or_replace<Deflate>(entity, def);
 		}
-
-		//Destroys original enemy
-		registry.emplace_or_replace<ToDestroy>(entity);
+		else if (infl.inflationLevel <= 0 && registry.all_of<Deflate>(entity))
+			registry.remove<Deflate>(entity);
 	}
 
 	//Destroys enemy and replaces with another with updated model (used for inflation and deflation)
@@ -971,17 +961,11 @@ namespace GAME
 			name = "Enemy" + std::to_string(enemy.enemyType);
 
 		//Creates new enemy, initializes with original enemy's transform, and enemy type.
-		//auto newEnemy = registry.create();
-		//registry.emplace<GAME::Enemy>(newEnemy, enemy);
 		InitializeGameEntity(registry, entity, name, trans);
 		//InitializeEnemy(registry, newEnemy);
 
 		if (!ghostComp.hasGhostModel)
 			registry.remove<Ghost>(entity);
-
-		
-		//Destroys original enemy
-		//registry.emplace_or_replace<ToDestroy>(entity);
 	}
 
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName)
