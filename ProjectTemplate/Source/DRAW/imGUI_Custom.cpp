@@ -2,17 +2,14 @@
 #include <imgui.h>
 #include <backends/imgui_impl_vulkan.h>
 #include <backends/imgui_impl_win32.h>
-#include "../GAME/GameComponents.h"
 #include "../GAME/GameManager.h"
 #include "../UTIL/GameConfig.h"
 #include "../UTIL/Utilities.h"
-#include "../GAME/GameStates.h"
 #include "../DRAW/DrawComponents.h"
 #include <iomanip>
 #include <sstream>
 #include <mmsystem.h>
 #include <windows.h>
-#include "../GAME/GameStates.h"
 #include <shlobj.h>
 
 
@@ -102,20 +99,6 @@ using namespace GAME;
 
     void RenderLoseScreen(entt::registry& registry)
     {
-        // Access GameState component
-        auto stateView = registry.view<GAME::StateCheck>();
-        if (stateView.empty()) return;
-
-        auto stateEntity = *stateView.begin();
-        GAME::StateCheck& state = stateView.get<GAME::StateCheck>(stateEntity);
-
-        if (!state.showLoseScreen)
-            return;
-
-        // Find the dead player
-        auto view = registry.view<GAME::Player, GAME::Health>();
-        bool playerIsDead = false;
-
         //Get Score from game manager
         int finalScore = 0;
         auto managerView = registry.view<Score,GameManager>();
@@ -124,19 +107,6 @@ using namespace GAME;
             Score score = registry.get<Score>(manager);
             finalScore = score.value;
         }
-
-        for (auto entity : view)
-        {
-            const GAME::Health& health = view.get<GAME::Health>(entity);
-            if (health.hp <= 0)
-            {
-                playerIsDead = true;
-                break;
-            }
-        }
-
-        if (!playerIsDead)
-            return;
 
         // Render the lose screen UI
         ImGuiIO& io = ImGui::GetIO();
@@ -163,44 +133,26 @@ using namespace GAME;
         ImGui::SetWindowFontScale(1.2f);
         if (ImGui::Button("Restart"))
         {
-            state.showLoseScreen = false;
-            GAME::CancelHose(registry);
-            for (auto e : registry.view<GAME::GameOver>()) registry.remove<GAME::GameOver>(e);
-            for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
-   
-            GAME::ClearNodeVector(registry);
-
-            auto scoreView = registry.view<Score, GameManager>();
-            auto scoreEntity = *scoreView.begin();
-            Score& score = scoreView.get<Score>(scoreEntity);
-            score.value = 0;
-
-            auto levelView = registry.view<GAME::Level>();
-            GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
+            Reset(registry);
+            
+            auto managerView = registry.view<GAME::Level>();
+            GAME::Level& level = managerView.get<GAME::Level>(*managerView.begin());
             level.currentLevel = 1;
-            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
+
+            SetGameState(registry, State::PLAYING);
+            GAME::SetupGameLevels(registry, level.currentLevel);
         }
 
 
         ImGui::Spacing();
         if (ImGui::Button("Quit Game"))
-        {
-            GameStates::currentState = GameState::PAUSED;
             exit(0);
-        }
+        
 
         ImGui::Spacing();
-        if (ImGui::Button("High Scores", ImVec2(200, 40))) {
-            GameStates::currentState = GameState::HIGHSCORES;
-
-            auto scoreView = registry.view<Score, GameManager>();
-            auto scoreEntity = *scoreView.begin();
-            Score& score = scoreView.get<Score>(scoreEntity);
-            score.value = 0;
+        if (ImGui::Button("High Scores", ImVec2(200, 40))) 
+        {
+            SetGameState(registry, State::HIGHSCORES);
         }
 
         ImGui::End();
@@ -210,16 +162,6 @@ using namespace GAME;
 
     void RenderPauseScreen(entt::registry& registry)
     {
-        auto stateView = registry.view<GAME::StateCheck>();
-
-        if (stateView.empty()) return;
-
-        auto stateEntity = *stateView.begin();
-        GAME::StateCheck& state = stateView.get<GAME::StateCheck>(stateEntity);
-
-        if (!state.isPaused)
-            return;
-
         // ImGui overlay setup
         ImGuiIO& io = ImGui::GetIO();
         ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
@@ -241,19 +183,13 @@ using namespace GAME;
 
         if (ImGui::Button("Resume"))
         {
-            
-            for (auto e : registry.view<GAME::GameOver>())
-            registry.remove<GAME::GameOver>(e);
-            state.isPaused = false;
-            std::cout << "Game resumed\n";
+
+            SetGameState(registry, State::PLAYING);
            
         }
         ImGui::Spacing();
         if (ImGui::Button("Quit Game"))
-        {
-            GameStates::currentState = GameState::PAUSED;
             exit(0);
-        }
 
         ImGui::End();
         ImGui::PopStyleVar();
@@ -262,16 +198,6 @@ using namespace GAME;
 
     void RenderWinScreen(entt::registry& registry)
     {
-        auto stateView = registry.view<GAME::Level>();
-        if (stateView.empty())
-            return;
-
-        auto stateEntity = *stateView.begin();
-        GAME::Level& state = stateView.get<GAME::Level>(stateEntity);
-
-        if (!state.isWon)
-            return;
-   
         // ImGui overlay setup
         ImGuiIO& io = ImGui::GetIO();
         ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
@@ -294,43 +220,33 @@ using namespace GAME;
 
         if (ImGui::Button("Play Again"))
         {
-            state.isWon = false;
+           
 
             // Remove GameOver tag
             for (auto e : registry.view<GAME::GameOver>())
                 registry.remove<GAME::GameOver>(e);
-            GAME::CancelHose(registry);
-            // Clear enemies, tiles, and player
-            for (auto e : registry.view<GAME::Tile>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::Enemy>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::Player>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::DropRock>()) registry.destroy(e);
-            for (auto e : registry.view<GAME::LevelCounter>()) registry.destroy(e);
-			
-            GAME::ClearNodeVector(registry);
 
-            auto scoreView = registry.view<Score, GameManager>();
-            auto scoreEntity = *scoreView.begin();
-            Score& score = scoreView.get<Score>(scoreEntity);
-            score.value = 0;
+            Reset(registry);
 
             //Get the level component and reset back to 1
             auto levelView = registry.view<GAME::Level>();
             GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
             level.currentLevel = 1;
-            GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
+            GAME::SetupGameLevels(registry, level.currentLevel);
+
+            SetGameState(registry, State::PLAYING);
             
         }
 
         ImGui::Spacing();
-        if (ImGui::Button("High Scores", ImVec2(200, 40))) {
-            GameStates::currentState = GameState::HIGHSCORES;
+        if (ImGui::Button("High Scores", ImVec2(200, 40))) 
+        {
+            SetGameState(registry, State::HIGHSCORES);
         }
 
         ImGui::Spacing();
         if (ImGui::Button("Quit Game"))
         {
-            GameStates::currentState = GameState::PAUSED;
             exit(0);
         }
 
@@ -413,7 +329,7 @@ using namespace GAME;
 
         if (ImGui::Button("Title Menu", buttonSize))
         {
-            GameStates::currentState = GameState::TITLE;
+            SetGameState(registry, State::TITLE);
             Reset(registry);
 
             auto titleScene = registry.create();
@@ -431,6 +347,59 @@ using namespace GAME;
         ImGui::End();
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
+    }
+
+    void RenderTitleMenu(entt::registry& registry, entt::entity& vulkanRenderer)
+    {
+        auto titleScene = registry.create();
+        GAME::InitializeGameEntity(registry, titleScene, "Title");
+        registry.emplace<GAME::TitleScene>(titleScene);
+
+            ImGuiIO& io = ImGui::GetIO();
+            ImVec2 windowSize = io.DisplaySize;
+            ImVec2 titleWindowSize(300, 220); // Estimate, tweak as needed
+            ImVec2 titleWindowPos(
+                (windowSize.x - titleWindowSize.x) * 0.5f,
+                (windowSize.y - titleWindowSize.y) * 0.5f
+            );
+            ImGui::SetNextWindowPos(titleWindowPos, ImGuiCond_Always);
+            ImGui::Begin("TitleScreen", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
+
+            ImGui::SetWindowFontScale(2.5f);
+            ImGui::TextColored(ImVec4(1, 1, 0.5, 1), "Moon Dug");
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::Spacing();
+
+            if (ImGui::Button("Start Game", ImVec2(200, 40))) 
+            {
+                auto managerView = registry.view<GameManager, Level>();
+                Level level = registry.get<Level>(*managerView.begin());
+
+                GAME::SetupGameLevels(registry, level.currentLevel);
+
+                auto titleView = registry.view<GAME::TitleScene>();
+                for (auto scene : titleView)
+                    registry.emplace_or_replace<GAME::ToDestroy>(scene);
+
+                DRAW::PositionCamera(registry, 0, vulkanRenderer);
+
+                SetGameState(registry, GAME::State::PLAYING);
+
+                GAME::State state = GAME::GetGameState(registry);
+            }
+            ImGui::Spacing();
+            if (ImGui::Button("Quit", ImVec2(200, 40))) 
+            {
+                exit(0);
+            }
+
+            ImGui::Spacing();
+            if (ImGui::Button("High Scores", ImVec2(200, 40))) 
+            {
+                SetGameState(registry, GAME::State::HIGHSCORES);
+            }
+
+            ImGui::End();
     }
 
 

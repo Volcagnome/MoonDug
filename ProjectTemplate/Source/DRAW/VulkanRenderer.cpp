@@ -1,9 +1,7 @@
 #include "DrawComponents.h"
 #include "../CCL.h"
-// component dependencies
 #include "./Utility/FileIntoString.h"
 #include "imgui_impl_vulkan.h"
-
 #include "shaderc/shaderc.h" // needed for compiling shaders at runtime
 #ifdef _WIN32 // must use MT platform DLL libraries on windows
 #pragma comment(lib, "shaderc_combined.lib") 
@@ -11,8 +9,6 @@
 #include <imgui_impl_win32.h>
 #include "imGUI_Custom.h"
 #include "../UTIL/Utilities.h"
-#include "../GAME/GameStates.h"
-#include "../GAME/GameComponents.h"
 #include "../GAME/GameManager.h"
 
 namespace DRAW
@@ -542,53 +538,6 @@ namespace DRAW
 		ImGui_ImplWin32_NewFrame();
 		ImGui::NewFrame();
 
-		//
-			// ==== TITLE SCREEN UI ====
-			//
-		if (GameStates::currentState == GameState::TITLE) {
-			
-			ImGuiIO& io = ImGui::GetIO();
-			ImVec2 windowSize = io.DisplaySize;
-			ImVec2 titleWindowSize(300, 220); // Estimate, tweak as needed
-			ImVec2 titleWindowPos(
-				(windowSize.x - titleWindowSize.x) * 0.5f,
-				(windowSize.y - titleWindowSize.y) * 0.5f
-			);
-			ImGui::SetNextWindowPos(titleWindowPos, ImGuiCond_Always);
-			ImGui::Begin("TitleScreen", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
-
-			ImGui::SetWindowFontScale(2.5f);
-			ImGui::TextColored(ImVec4(1, 1, 0.5, 1), "Moon Dug");
-			ImGui::SetWindowFontScale(1.0f);
-			ImGui::Spacing();
-
-			if (ImGui::Button("Start Game", ImVec2(200, 40))) {
-				GameStates::currentState = GameState::PLAYING;
-
-				auto titleView = registry.view<GAME::TitleScene>();
-				for (auto scene : titleView)
-					registry.emplace_or_replace<GAME::ToDestroy>(scene);
-
-				DRAW::PositionCamera(registry, 0, entity);
-			}
-			ImGui::Spacing();
-			if (ImGui::Button("Quit", ImVec2(200, 40))) {
-				exit(0);
-			}
-
-			ImGui::Spacing();
-			if (ImGui::Button("High Scores", ImVec2(200, 40))) {
-				GameStates::currentState = GameState::HIGHSCORES;
-			}
-
-
-			ImGui::End();
-		}
-
-		//
-		// ==== NORMAL GAME RENDERING ====
-		//
-		
 			// Update uniform and storage buffers
 			registry.patch<VulkanUniformBuffer>(entity);
 
@@ -651,17 +600,20 @@ namespace DRAW
 			}
 
 			// UI rendering functions for gameplay
-
-			if (GameStates::currentState == GameState::PLAYING)
+			if (GAME::GetGameState(registry) == GAME::State::TITLE)
+				RenderTitleMenu(registry, entity);
+			else if (GAME::GetGameState(registry) == GAME::State::PLAYING)
 			{
 				RenderScore(registry);
 				RenderPlayerLives(registry);
-				RenderLoseScreen(registry);
-				RenderPauseScreen(registry);
-				RenderWinScreen(registry);
 			}
-
-			if (GameStates::currentState == GameState::HIGHSCORES)
+			else if (GAME::GetGameState(registry) == GAME::State::GAME_WON)
+				RenderWinScreen(registry);
+			else if (GAME::GetGameState(registry) == GAME::State::GAME_LOST)
+				RenderLoseScreen(registry);
+			else if (GAME::GetGameState(registry) == GAME::State::PAUSED)
+				RenderPauseScreen(registry);
+			else if (GAME::GetGameState(registry) == GAME::State::HIGHSCORES)
 			{
 				RenderHighScores(registry);
 				RenderScore(registry);

@@ -6,6 +6,7 @@
 #include "../../entt-3.13.1/single_include/entt/entt.hpp"
 #include "../UTIL/Utilities.h" 
 #include <mmsystem.h>
+#include "Enemy.h"
 
 
 namespace GAME
@@ -17,6 +18,7 @@ namespace GAME
 	void RetractHose(entt::registry& registry, entt::entity player);
 	void UpdateHoseWeapon(entt::registry& registry, entt::entity player, double deltaTime);
 	void AttachedHoseAttack(entt::registry& registry, HoseWeapon& hoseWeapon, entt::entity player);
+	void SnapToGrid(entt::registry& registry, entt::entity player, Axis movingAxis);
 
 		void Update_Player(entt::registry& registry, entt::entity player)
 		{
@@ -93,9 +95,23 @@ namespace GAME
 				}
 		}
 
+		void SnapToGrid(entt::registry& registry, entt::entity player, Axis movingAxis)
+		{
+			Transform& transform = registry.get<Transform>(player);
+			NodeVector* nodeVec = GetNodeVector(registry); // your grid data
+			float tileSize = nodeVec->tileSpacing;         // or however you define spacing
+
+			// Round player’s position to the nearest tile center
+			float snappedX = std::round(transform.objectTransform.row4.x / tileSize) * tileSize;
+			float snappedZ = std::round(transform.objectTransform.row4.z / tileSize) * tileSize;
+
+			transform.objectTransform.row4.x = snappedX;
+			transform.objectTransform.row4.z = snappedZ;
+		}
+
 		void UpdatePlayerMovement(entt::registry& registry, entt::entity& player, HoseWeapon& hoseWeapon, UTIL::Input input, double deltaTime)
 		{
-			Player playerComp = registry.get<Player>(player);
+			Player& playerComp = registry.get<Player>(player);
 			Transform& transform = registry.get<Transform>(player);
 
 			//set player speed
@@ -111,8 +127,17 @@ namespace GAME
 			input.immediateInput.GetState(G_KEY_S, S_KeyState);
 			input.immediateInput.GetState(G_KEY_D, D_KeyState);
 			input.immediateInput.GetState(G_KEY_A, A_KeyState);
-	
 
+			//Get Pause input
+			float P_KeyState = 0;
+			input.immediateInput.GetState(G_KEY_P, P_KeyState);
+			if (P_KeyState == 1) {
+				std::cout << "Pause triggered by 'P' key\n";
+				//registry.emplace_or_replace<GameOver>(entity);
+
+				SetGameState(registry, State::PAUSED);
+			}
+	
 			//Calculate movement based on input
 			deltaZ = W_KeyState - S_KeyState;
 			deltaX = D_KeyState - A_KeyState;
@@ -121,6 +146,20 @@ namespace GAME
 				deltaX = 0;
 			else if (deltaX != 0)
 				deltaZ = 0;
+
+			// --- Detect direction change and snap ---
+			Axis newDir = Axis::None;
+			if (deltaZ != 0)
+				newDir = Axis::Z;
+			else if (deltaX != 0)
+				newDir = Axis::X;
+
+			//// Only snap when switching between horizontal <-> vertical
+			//if (newDir != Axis::None && newDir != playerComp.lastDir)
+			//{
+			//	SnapToGrid(registry, player, newDir); // call snap here
+			//	playerComp.lastDir = newDir;
+			//}
 
 			//Get movement vector magnitude
 			float magnitude = sqrt(deltaX * deltaX + deltaZ * deltaZ);
@@ -171,8 +210,6 @@ namespace GAME
 					
 				if(hose.hoseSegs.size() > 0)
 					CancelHose(registry);
-				
-
 			}
 		}
 

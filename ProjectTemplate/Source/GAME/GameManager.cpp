@@ -1,44 +1,18 @@
-﻿#include "GameComponents.h"
-#include "GameManager.h"
+﻿#include "GameManager.h"
 #include "../CCL.h"
 #include "../DRAW/DrawComponents.h"
 #include "../UTIL/Utilities.h"
-#include <cmath>
 #include <mmsystem.h>
-#include <windows.h>
-#include <vector>
-#include <cstdlib>
-#include "../GAME/GameStates.h"
-#include "GameStates.h"
 #include <shlobj.h>
 #include <filesystem>
+#include <string>
+#include "Enemy.h"
 
 #pragma comment(lib, "winmm.lib")
 
 namespace GAME
 {
 	using namespace GW::MATH;
-
-
-	//Sound Effects
-	void InitDigSounds() {
-		mciSendString(L"open \"../Audio/Dig1.wav\" type waveaudio alias dig1", NULL, 0, NULL);
-		mciSendString(L"open \"../Audio/Dig2.wav\" type waveaudio alias dig2", NULL, 0, NULL);
-		mciSendString(L"open \"../Audio/Dig3.wav\" type waveaudio alias dig3", NULL, 0, NULL);
-	}
-
-	void CleanupDigSounds() {
-		mciSendString(L"close dig1", NULL, 0, NULL);
-		mciSendString(L"close dig2", NULL, 0, NULL);
-		mciSendString(L"close dig3", NULL, 0, NULL);
-	}
-
-	void PlayDigSound() {
-		int idx = rand() % 3;
-		std::wstring cmd = L"play dig" + std::to_wstring(idx + 1) + L" from 0";
-		mciSendString(cmd.c_str(), NULL, 0, NULL);
-	}
-
 
 	namespace
 	{
@@ -48,14 +22,85 @@ namespace GAME
 
 	void Update_GameManager(entt::registry& registry, entt::entity entity)
 	{
-
-		if (GameStates::currentState != GameState::PLAYING)
-			return;
-
 		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 		bool digSoundPlayed = false;
 
+		CheckGameOverState(registry, entity);
+		SpawnCheeseIfReady(registry);
+
+		UpdateEnemyGhostState(registry, deltaTime);
+		UpdateEnemyFiring(registry);
+		UpdateDropRocks(registry, deltaTime);
+		UpdateMovingNonPlayerEntities(registry, deltaTime);
+
+		//Update player entity
+		auto playerView = registry.view<GAME::Player>();
+		for (auto playerEntity : playerView)
+		{
+			registry.patch<GAME::Player>(playerEntity);
+		}
+
+		UpdateInflatedEnemies(registry, deltaTime);
+		UpdateTransformEntities(registry);
+
+		//Update collisions
+		std::unordered_map<entt::entity, TransformedCollider> transformedColliders = CreateColliderMap(registry);
+
+		auto tiles = registry.view<Tile, Collidable>();
+		auto enemies = registry.view<Enemy, Collidable>();
+		auto players = registry.view<Player, Collidable>();
+		auto obstacles = registry.view<Obstacle, Collidable>();
+		auto cheeses = registry.view<Cheese, Collidable>();
+		auto hoseEnds = registry.view<HoseEnd, Collidable>();
+		auto bullets = registry.view<Bullet, Collidable>();
+		auto dropRocks = registry.view<DropRock, Collidable>();
+
+		CheckCollisions_EnemyVSPlayer(registry, enemies, players, transformedColliders);
+		CheckCollisions_BulletVSPlayer(registry, bullets, players, transformedColliders);
+		CheckCollisions_PlayerVSTile(registry, players, tiles, transformedColliders, digSoundPlayed);
+		CheckCollisions_BulletVSTile(registry, bullets, tiles, transformedColliders);
+		CheckCollisions_PlayerVSCheese(registry, players, cheeses, transformedColliders);
+		CheckCollisions_EnemyVSRock(registry, enemies, dropRocks, transformedColliders);
+		CheckCollisions_PlayerVSRock(registry, players, dropRocks, transformedColliders);
+		CheckCollisions_EnemyVSHoseEnd(registry, enemies, hoseEnds, transformedColliders);
+
+		//this should despawn everything that has a Lifetime component automatically when their lifetime hits 0
+		UpdateLifetimeSystem(registry, deltaTime);
+
+		//Destroy objects with ToDestroy tag
+		auto destroyView = registry.view<ToDestroy>();
+		for (auto ent : destroyView)
+			registry.destroy(ent);
+	}
+
+	State GetGameState(entt::registry& registry)
+	{
+		State currentState;
+
+		auto managerView = registry.view<GameManager, GameState>();
+		for (auto manager : managerView)
+		{
+			GameState stateComp = registry.get<GameState>(manager);
+
+			currentState = stateComp.currentState;
+		}
+		return currentState;
+	}
+
+	void SetGameState(entt::registry& registry, State newState)
+	{
+		auto managerView = registry.view<GameManager, GameState>();
+		for (auto manager : managerView)
+		{
+			GameState& stateComp = registry.get<GameState>(manager);
+			stateComp.currentState = newState;
+		}
+	}
+
+
+	void CheckGameOverState(entt::registry& registry, entt::entity& gameManager)
+	{
 		//Check game state
 		auto checkPlayerView = registry.view<Player>();
 
@@ -65,13 +110,8 @@ namespace GAME
 			if (playerHealth.hp <= 0)
 			{
 				std::cout << "You Lose. Game over, dork";
-				registry.emplace_or_replace<GameOver>(entity);
-				auto stateView = registry.view<GAME::StateCheck>();
-				if (!stateView.empty()) {
-					auto stateEntity = *stateView.begin();
-					registry.get<GAME::StateCheck>(stateEntity).showLoseScreen = true;
-				}
-
+				registry.emplace_or_replace<GameOver>(gameManager);
+				SetGameState(registry, State::GAME_LOST);
 				RecordHighScore(registry);
 			}
 		}
@@ -81,7 +121,7 @@ namespace GAME
 		{
 			auto levelView = registry.view<Level>();
 			GAME::Level& level = levelView.get<GAME::Level>(*levelView.begin());
-			if (level.currentLevel < 3)
+			if (level.currentLevel < level.finalLevel)
 			{
 				CancelHose(registry);
 
@@ -103,264 +143,42 @@ namespace GAME
 					level.startingScore = currentScore;
 				}
 
-				GAME::SetupGameLevels(registry, level.currentLevel, 5.0f);
+				GAME::SetupGameLevels(registry, level.currentLevel);
 			}
-			else if (level.currentLevel = 3)
+			else if (level.currentLevel >= level.finalLevel)
 			{
 				std::cout << "Game Over. You win this time.";
-				registry.emplace_or_replace<GameOver>(entity);
-				auto stateView = registry.view<GAME::StateCheck>();
-				if (!stateView.empty()) {
-					auto stateEntity = *stateView.begin();
-					registry.get<GAME::StateCheck>(stateEntity).showLoseScreen = true;
-				}
+				registry.emplace_or_replace<GameOver>(gameManager);
+
 				if (checkEnemyView.size() == 0)
-				{
-					auto levelView = registry.view<GAME::Level>();
-					if (!levelView.empty()) {
-						auto levelEntity = *levelView.begin();
-						auto& level = levelView.get<GAME::Level>(levelEntity);
-						level.isWon = true;
-					}
-				}
+					SetGameState(registry, State::GAME_WON);
 
 				RecordHighScore(registry);
 			}
 		}
+	}
 
-		auto& input = registry.ctx().get<UTIL::Input>();
-		float P_KeyState = 0;
-		input.immediateInput.GetState(G_KEY_P, P_KeyState);
-		if (P_KeyState == 1) {
-			std::cout << "Pause triggered by 'P' key\n";
-			registry.emplace_or_replace<GameOver>(entity);
+	//Sound Effects
+	void InitDigSounds() {
+		mciSendString(L"open \"../Audio/Dig1.wav\" type waveaudio alias dig1", NULL, 0, NULL);
+		mciSendString(L"open \"../Audio/Dig2.wav\" type waveaudio alias dig2", NULL, 0, NULL);
+		mciSendString(L"open \"../Audio/Dig3.wav\" type waveaudio alias dig3", NULL, 0, NULL);
+	}
 
-			auto stateView = registry.view<GAME::StateCheck>();
-			if (!stateView.empty()) {
-				auto stateEntity = *stateView.begin();
-				registry.get<GAME::StateCheck>(stateEntity).isPaused = true;
-			}
-		}
+	void CleanupDigSounds() {
+		mciSendString(L"close dig1", NULL, 0, NULL);
+		mciSendString(L"close dig2", NULL, 0, NULL);
+		mciSendString(L"close dig3", NULL, 0, NULL);
+	}
 
-		////Handle enemy shattering
-		auto shatterView = registry.view<Enemy, Health>();
+	void PlayDigSound() {
+		int idx = rand() % 3;
+		std::wstring cmd = L"play dig" + std::to_wstring(idx + 1) + L" from 0";
+		mciSendString(cmd.c_str(), NULL, 0, NULL);
+	}
 
-		for (auto ent : shatterView)
-		{
-			Health entHealth = registry.get<Health>(ent);
-
-			if (entHealth.hp <= 0)
-			{
-				if (auto entShat = registry.try_get<Shatters>(ent))
-				{
-					Transform parentTrans = registry.get<Transform>(ent);
-					GMatrix::ScaleLocalF(parentTrans.objectTransform, GVECTORF{ 0.7,0.7,0.7,1 }, parentTrans.objectTransform);
-					entShat->initialShatterCount--;
-
-					for (int i = 0; i < entShat->shatterAmount; i++)
-					{
-						auto newEnemy = registry.create();
-						registry.emplace<GAME::Enemy>(newEnemy);
-						GAME::InitializeGameEntity(registry, newEnemy, "Enemy1", parentTrans);
-						InitializeEnemy(registry, newEnemy);
-
-						if (entShat->initialShatterCount > 0)
-						{
-							registry.emplace<Shatters>(newEnemy, *entShat);
-						}
-					}
-				}
-				registry.emplace_or_replace<ToDestroy>(ent);
-			}
-		}
-
-		// After incrementing enemiesKilled, call:
-		SpawnCheeseIfReady(registry);
-
-		auto enemyView = registry.view<Enemy>();
-		for (auto enemy : enemyView)
-		{
-			if (registry.all_of<Ghost>(enemy))
-			{
-				Transform trans = registry.get<Transform>(enemy);
-				PathNode* enemyNode = CoordinatesToPathNode(registry, WorldPosToCoordinates(registry, trans.objectTransform.row4));
-				Enemy enemyComp = registry.get<Enemy>(enemy);
-				Ghost& ghostComp = registry.get<Ghost>(enemy);
-
-				//enemy now has path to player
-				if (enemyNode->isWalkable && !GetPathToNode(registry, GetPlayerNode(registry), enemy).empty())
-				{
-					if (ghostComp.hasGhostModel)
-					{
-						ghostComp.hasGhostModel = false;
-						enemyComp.isGhosting = false;
-						ChangeEnemyGhostModel(registry, enemy);
-						
-					}
-					else
-						registry.remove<Ghost>(enemy);
-
-				}
-				//enemy is currently ghosting through tile
-				else if (!enemyNode->isWalkable && GetPathToNode(registry, GetPlayerNode(registry), enemy).empty() && !ghostComp.hasGhostModel)
-				{
-					ghostComp.hasGhostModel = true;
-					enemyComp.isGhosting = true;
-					ChangeEnemyGhostModel(registry, enemy);
-				}
-
-				UpdateEnemyAI(registry, enemy);  // This ensures enemies chase the player
-			}
-			else
-			{
-				//Update Enemy Pathfinding
-				Update_EnemyPaths(registry, deltaTime, enemy);
-
-				//Update Enemy Velocity
-				Update_EnemyVelocity(registry, enemy);
-			}
-		}
-	
-		// Checking for which enemies are ghosting
-		std::vector<entt::entity> activeEnemies;
-		for (auto enemy : registry.view<Enemy>())
-		{
-			//If enemy is ghosting skip
-			if (auto* ghost = registry.try_get<Ghost>(enemy))
-			{
-				if (ghost->hasGhostModel) continue;
-			}
-			//Else add it to active enemies
-			activeEnemies.push_back(enemy);
-		}
-
-		UpdateEnemyFiring(registry, activeEnemies);
-		
-
-		//Update DropRocks
-		auto dropRockView = registry.view<DropRock, Transform>();
-
-		for (auto rock : dropRockView)
-		{
-			DropRock& rockComp = registry.get<DropRock>(rock);
-			Transform& rockTrans = registry.get<Transform>(rock);
-
-			//Checks if tile below has been destroyed
-			if (rockComp.tileBelow->isWalkable)
-			{
-				//If its not already wigglin or fallin, starts wigglin. 
-				if (!registry.any_of<Wiggle, Falling>(rock) && !rockComp.hitBottom)
-				{
-					//If its currenlty embedded in its starting tile will wiggle for full number of configured seconds
-					if (rockComp.inDirtTile == true)
-					{
-
-						//Sets the wiggle timer and saves the rock's original rotation
-						Wiggle wig;
-						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>();
-						wig.origRotation = rockTrans;
-						registry.emplace<Wiggle>(rock, wig);
-					}
-					//If it's already been freed from its starting tile will only wiggle for 1/2 the number of configured seconds
-					else
-					{
-						Wiggle wig;
-						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>() / 2;
-						wig.origRotation = rockTrans;
-						registry.emplace<Wiggle>(rock, wig);
-					}
-					
-				}//If its already wigglin, keeps on wigglin until its wiggle timer is expired
-				else if (registry.any_of<Wiggle>(rock))
-					RockWiggle(registry, rock, deltaTime);
-
-				else if (registry.any_of<Falling>(rock))
-				{
-					//If it just started falling, emplaces a Velocity component
-					if (!registry.any_of<Velocity>(rock))
-					{
-						Velocity vel;
-						vel.speed = rockComp.fallSpeed;
-						vel.velocity.z = -vel.speed;
-						registry.emplace<Velocity>(rock, vel);
-					}
-					//otherwise just keeps falling
-					else
-						RockFall(registry, rock);
-
-				}
-			}
-		}
-		
-
-
-		//Update moving non-player entitites
-		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
-
-		for (auto velocityEntity : velocityEntityView)
-		{
-			
-
-			if (auto infl = registry.try_get<Inflation>(velocityEntity))
-			{
-				Enemy& enemyComp = registry.get<Enemy>(velocityEntity);
-
-				if (infl->inflationLevel > 0 && !enemyComp.isSquished)
-					continue;
-			}
-
-			Transform& trans = velocityEntityView.get<GAME::Transform>(velocityEntity);
-			Velocity& vel = velocityEntityView.get<GAME::Velocity>(velocityEntity);
-
-			trans.objectTransform.row4.x += vel.velocity.x * deltaTime;
-			trans.objectTransform.row4.z += vel.velocity.z * deltaTime;
-		}
-
-		//Update player entity
-		auto playerView = registry.view<GAME::Player>();
-		for (auto playerEntity : playerView)
-		{
-			registry.patch<GAME::Player>(playerEntity);
-		}
-
-		//Update inflated enemies
-		auto inflatedView = registry.view<GAME::Deflate>();
-		for (auto infEnemy : inflatedView)
-		{
-			Deflate& def = registry.get<Deflate>(infEnemy);
-			Inflation& inf = registry.get<Inflation>(infEnemy);
-			Enemy enemyComp = registry.get<Enemy>(infEnemy);
-
-			if (enemyComp.isSquished)
-				continue;
-
-			def.cooldown -= deltaTime;
-
-			if (def.cooldown <= 0.0f)
-			{
-				inf.inflationLevel -= 1;
-				ChangeEnemyInflationModel(registry, infEnemy);
-			}
-		}
-
-
-		//Update transform entities
-		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
-
-		for (auto viewEntity : transformMeshView)
-		{
-			Transform trans = transformMeshView.get<GAME::Transform>(viewEntity);
-			DRAW::MeshCollection collection = transformMeshView.get<DRAW::MeshCollection>(viewEntity);
-
-			for (auto meshEntity : collection.entityList)
-			{
-				DRAW::GPUInstance& gpuInstance = registry.get<DRAW::GPUInstance>(meshEntity);
-				gpuInstance.transform = trans.objectTransform;
-			}
-		}
-
-		//Update collisions
-
+	std::unordered_map<entt::entity, TransformedCollider> CreateColliderMap(entt::registry& registry)
+	{
 		auto collisionView = registry.view<Transform, DRAW::MeshCollection, Collidable>();
 
 		std::unordered_map<entt::entity, TransformedCollider> transformedColliders;
@@ -386,83 +204,21 @@ namespace GAME
 			transformedColliders[entity] = { collider, trans };
 		}
 
-		auto tiles = registry.view<Tile, Collidable>();
-		auto enemies = registry.view<Enemy, Collidable>();
-		auto players = registry.view<Player, Collidable>();
-		auto obstacles = registry.view<Obstacle, Collidable>();
-		auto cheeses = registry.view<Cheese, Collidable>();
-		auto hoseEnds = registry.view<HoseEnd, Collidable>();
-		auto bullets = registry.view<Bullet, Collidable>();
-		auto dropRocks = registry.view<DropRock, Collidable>();
+		return transformedColliders;
+	}
 
-
-		//Enemy vs Tile
-		for (auto enemy : enemies) {
-			for (auto tile : tiles) {
-
-				auto& colA = transformedColliders[enemy].collider;
-				auto& colB = transformedColliders[tile].collider;
-
-				GCollision::GCollisionCheck result;
-				GCollision::TestOBBToOBBF(colA, colB, result);
-
-				Enemy& enemyComp = registry.get<Enemy>(enemy);
-
-				if (result == GCollision::GCollisionCheck::COLLISION) {
-					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
-					auto& transObstacle = registry.get<Transform>(tile).objectTransform;
-					auto& vel = registry.get<Velocity>(enemy).velocity;
-
-					GOBBF fullObstacle;
-					fullObstacle.extent = colB.extent;
-					fullObstacle.center = colB.center;
-					fullObstacle.rotation = colB.rotation;
-
-					enemyComp.isColliding = true;
-
-
-					//BounceEnemy(transEnemy.row4, vel, fullObstacle);
-				}
-				else
-					enemyComp.isColliding = false;
-			}
-		}
-
-		//Enemy vs Obstacle
-		for (auto enemy : enemies) {
-			for (auto obstacle : obstacles) {
-
-				auto& colA = transformedColliders[enemy].collider;
-				auto& colB = transformedColliders[obstacle].collider;
-
-				GCollision::GCollisionCheck result;
-				GCollision::TestOBBToOBBF(colA, colB, result);
-
-				if (result == GCollision::GCollisionCheck::COLLISION) {
-
-					//Collision occurred, do stuff here
-
-					auto& transEnemy = registry.get<Transform>(enemy).objectTransform;
-					auto& transObstacle = registry.get<Transform>(obstacle).objectTransform;
-					auto& vel = registry.get<Velocity>(enemy).velocity;
-
-					GOBBF fullObstacle;
-					fullObstacle.extent = colB.extent;
-					fullObstacle.center = colB.center;
-					fullObstacle.rotation = colB.rotation;
-
-
-
-					//BounceEnemy(transEnemy.row4, vel, fullObstacle);
-				}
-			}
-		}
+	void CheckCollisions_EnemyVSPlayer(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
 		//Enemy vs Player
 		for (auto enemy : enemies) {
 			for (auto player : players) {
-				auto& colA = transformedColliders[enemy].collider;
-				auto& colB = transformedColliders[player].collider;
+				auto& colA = colliderMap[enemy].collider;
+				auto& colB = colliderMap[player].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
@@ -485,11 +241,19 @@ namespace GAME
 				}
 			}
 		}
+	}
+	void CheckCollisions_BulletVSPlayer(entt::registry& registry,
+		entt::view<entt::get_t<Bullet, Collidable>>& bullets,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
 
 		for (auto bullet : bullets) {
 			for (auto player : players) {
-				auto& colA = transformedColliders[bullet].collider;
-				auto& colB = transformedColliders[player].collider;
+				auto& colA = colliderMap[bullet].collider;
+				auto& colB = colliderMap[player].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
@@ -513,53 +277,79 @@ namespace GAME
 			}
 
 		}
+	}
 
-		//Player vs Tile
+	void CheckCollisions_PlayerVSTile(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<Tile, Collidable>>& tiles,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap, bool digSoundPlayed)
+	{
+		// Get player center coords once per loop
 		for (auto player : players) {
-			for (auto tile : tiles) {
-				auto& colA = transformedColliders[player].collider;
-				auto& colB = transformedColliders[tile].collider;
+			auto& playerTrans = registry.get<Transform>(player).objectTransform;
+			Coordinates playerCoords = WorldPosToCoordinates(registry, playerTrans.row4);
 
+			NodeVector* vec = GetNodeVector(registry);
+			// guard if no nodes
+			if (!vec || vec->pathNodes.empty()) continue;
+
+			// Find the tile entity at playerCoords (if any)
+			entt::entity tileToDestroy = entt::null;
+			for (auto tile : tiles) {
+				Coordinates tcoords = registry.get<Coordinates>(tile);
+				if (tcoords.row == playerCoords.row && tcoords.column == playerCoords.column) {
+					// Skip if node currently has a rock
+					if (vec->pathNodes[tcoords.row][tcoords.column]->hasRock)
+						break;
+					tileToDestroy = tile;
+					break;
+				}
+			}
+
+			if (tileToDestroy != entt::null) {
+				// Optional: confirm overlap/collision with the tile's collider before destroying
+				auto& colA = colliderMap[player].collider;
+				auto& colB = colliderMap[tileToDestroy].collider;
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				NodeVector* vec = GetNodeVector(registry);
-				Coordinates tileCoords = registry.get<Coordinates>(tile);
-				
-				if (vec->pathNodes[tileCoords.row][tileCoords.column]->hasRock)
-					continue;
-
 				if (result == GCollision::GCollisionCheck::COLLISION) {
-					registry.emplace_or_replace<ToDestroy>(tile);
+					registry.emplace_or_replace<ToDestroy>(tileToDestroy);
 
-					Tile tileComp = registry.get<Tile>(tile);
+					Tile tileComp = registry.get<Tile>(tileToDestroy);
 					AddScore(registry, tileComp.points);
-					
-					UpdateNodeWalkable(registry, tileCoords);
+
+					UpdateNodeWalkable(registry, registry.get<Coordinates>(tileToDestroy));
 					if (!digSoundPlayed) {
-						PlayDigSound(); // Call your MCI-based SFX here
+						PlayDigSound();
 						digSoundPlayed = true;
 					}
 				}
 			}
 		}
+	}
 
+	void CheckCollisions_BulletVSTile(entt::registry& registry,
+		entt::view<entt::get_t<Bullet, Collidable>>& bullets,
+		entt::view<entt::get_t<Tile, Collidable>>& tiles,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
 
 		// Bullet vs Tile
 		for (auto bullet : bullets) {
 			for (auto tile : tiles) {
-				auto& colA = transformedColliders[bullet].collider;
-				auto& colB = transformedColliders[tile].collider;
+				auto& colA = colliderMap[bullet].collider;
+				auto& colB = colliderMap[tile].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
 				if (result == GCollision::GCollisionCheck::COLLISION) {
-					
+
 					Coordinates& tileCoords = registry.get<Coordinates>(tile);
 
 					UpdateNodeWalkable(registry, tileCoords);
-					
+
 					// Destroy the tile
 					registry.emplace_or_replace<GAME::ToDestroy>(tile);
 
@@ -569,12 +359,18 @@ namespace GAME
 				}
 			}
 		}
+	}
 
+	void CheckCollisions_PlayerVSCheese(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<Cheese, Collidable>>& cheeses,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
 		//Player vs Cheese
 		for (auto player : players) {
 			for (auto cheese : cheeses) {
-				auto& colA = transformedColliders[player].collider;
-				auto& colB = transformedColliders[cheese].collider;
+				auto& colA = colliderMap[player].collider;
+				auto& colB = colliderMap[cheese].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
@@ -595,17 +391,24 @@ namespace GAME
 				}
 			}
 		}
+		
+	}
 
+	void CheckCollisions_EnemyVSRock(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<DropRock, Collidable>>& dropRocks,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
 		//Enemy vs DropRock
 		for (auto enemy : enemies) {
 			for (auto rock : dropRocks) {
-				auto& colA = transformedColliders[enemy].collider;
-				auto& colB = transformedColliders[rock].collider;
+				auto& colA = colliderMap[enemy].collider;
+				auto& colB = colliderMap[rock].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				if (result == GCollision::GCollisionCheck::COLLISION) 
+				if (result == GCollision::GCollisionCheck::COLLISION)
 				{
 					Transform& enemyTrans = registry.get<Transform>(enemy);
 					Transform rockTrans = registry.get<Transform>(rock);
@@ -621,8 +424,8 @@ namespace GAME
 						DropRock& rockComp = registry.get<DropRock>(rock);
 						rockComp.squishedEnemies.push_back(enemy);
 
-						if (registry.all_of<Deflate>(entity))
-							registry.remove<Deflate>(entity);
+						if (registry.all_of<Deflate>(enemy))
+							registry.remove<Deflate>(enemy);
 
 						Velocity& enemyVel = registry.get<Velocity>(enemy);
 						Velocity& rockVel = registry.get<Velocity>(rock);
@@ -637,18 +440,25 @@ namespace GAME
 				}
 			}
 		}
+	}
 
+	void CheckCollisions_PlayerVSRock(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<DropRock, Collidable>>& dropRocks,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 
 		//Player vs DropRock
 		for (auto player : players) {
 			for (auto rock : dropRocks) {
-				auto& colA = transformedColliders[player].collider;
-				auto& colB = transformedColliders[rock].collider;
+				auto& colA = colliderMap[player].collider;
+				auto& colB = colliderMap[rock].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
 
-				if (result == GCollision::GCollisionCheck::COLLISION) 
+				if (result == GCollision::GCollisionCheck::COLLISION)
 				{
 					//Collision occurred, do stuff here
 
@@ -671,13 +481,21 @@ namespace GAME
 			}
 		}
 
+	}
+
+	void CheckCollisions_EnemyVSHoseEnd(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<HoseEnd, Collidable>>& hoseEnds,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap)
+	{
+
 		//HoseEnd vs Enemy
 		for (auto hose : hoseEnds)
 		{
 			for (auto enemy : enemies)
 			{
-				auto& colA = transformedColliders[hose].collider;
-				auto& colB = transformedColliders[enemy].collider;
+				auto& colA = colliderMap[hose].collider;
+				auto& colB = colliderMap[enemy].collider;
 
 				GCollision::GCollisionCheck result;
 				GCollision::TestOBBToOBBF(colA, colB, result);
@@ -731,160 +549,111 @@ namespace GAME
 				}
 			}
 		}
-
-		//this should despawn everything that has a Lifetime component automatically when their lifetime hits 0
-		UpdateLifetimeSystem(registry, deltaTime);
-
-
-		//Destroy objects with ToDestroy tag
-		auto destroyView = registry.view<ToDestroy>();
-		for (auto ent : destroyView)
-			registry.destroy(ent);
-
-
 	}
-	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox)
-	{
-		//Get closest point on wall to enemy
-		GVECTORF normal;
-		GCollision::ClosestPointToOBBF(obstacleBox, enemyPos, normal);
-
-		//Get vector from wall to enemy
-		GVector::SubtractVectorF(enemyPos, normal, normal);
-		normal.y, normal.w = 0;
-		GVector::NormalizeF(normal, normal);
-
-		//Get dot product of the enemy velocity and the normal vector
-		float dotProd;
-		GVector::DotF(enemyVel, normal, dotProd);
-
-		//Scale vector and subtract from current velocity.
-		dotProd *= 2.0f;
-		GVector::ScaleF(normal, dotProd, normal);
-		GVector::SubtractVectorF(enemyVel, normal, enemyVel);
-
-	}
-
-	void UpdateEnemyFiring(entt::registry& registry, std::vector<entt::entity> activeEnemies)
-	{
-		auto view = registry.view<GAME::Enemy, GAME::Transform>();
-
-		// Get the player entity
-		auto playerView = registry.view<GAME::Player, GAME::Transform>();
-		if (playerView.begin() == playerView.end()) return;
-
-		auto player = *playerView.begin();
-
-		for (auto enemy : activeEnemies)
-		{
-			HandleEnemyFiring(registry, enemy, player);
-		}
-
-	}
-
-
-	void UpdateEnemyAI(entt::registry& registry, entt::entity enemy)
-	{
-		auto playerView = registry.view<GAME::Player, GAME::Transform>();
-		auto enemyView = registry.view<GAME::Enemy, GAME::Transform, GAME::Velocity>();
-		auto& enemyComp = registry.get<GAME::Enemy>(enemy); // Get Enemy component
-		if (playerView.begin() == playerView.end())
-			return; // No player found
-
-		auto playerEntity = *playerView.begin();
-		const auto& playerTransform = registry.get<GAME::Transform>(playerEntity);
-
-		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-		float enemySpeed = config->at("Enemy1").at("speed").as<float>();
 
 	
-			auto& enemyTransform = registry.get<GAME::Transform>(enemy);
-			auto& enemyVelocity = registry.get<GAME::Velocity>(enemy);
 
-			// Calculate direction to player
-			GW::MATH::GVECTORF toPlayer;
-			GW::MATH::GVector::SubtractVectorF(playerTransform.objectTransform.row4, enemyTransform.objectTransform.row4, toPlayer);
-			toPlayer.y = 0.0f; toPlayer.w = 0.0f;
-
-			// Normalize direction
-			GW::MATH::GVECTORF normalized;
-			GW::MATH::GVector::NormalizeF(toPlayer, normalized);
-
-			// Apply velocity to chase player
-			enemyVelocity.velocity = {
-				normalized.x * enemySpeed,
-				0.0f,
-				normalized.z * enemySpeed,
-				0.0f
-			};
-
-			// **Call the new firing method**
-			/*HandleEnemyFiring(registry, enemy, playerEntity);*/
-	}	
-
-	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player)
+	void UpdateDropRocks(entt::registry& registry, double deltaTime)
 	{
-		auto& enemyComp = registry.get<GAME::Enemy>(enemy);
-
-		if (enemyComp.enemyType != 1)
-			return;
-
-		auto& enemyTransform = registry.get<GAME::Transform>(enemy);
-		auto& playerTransform = registry.get<GAME::Transform>(player);
-		auto& deltaTime = registry.ctx().get<UTIL::DeltaTime>().dtSec;
-		auto isInflated = registry.get<Inflation>(enemy);
-				
-
 		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
-		float bulletSpeed = config->at("Enemy1").at("bulletSpeed").as<float>();
-		float firingRange = config->at("Enemy1").at("firingRange").as<float>(); 
-		float minFiringRange = config->at("Enemy1").at("minFiringRange").as<float>();
 
-		// Direction to player
-		float dx = playerTransform.objectTransform.row4.x - enemyTransform.objectTransform.row4.x;
-		float dy = playerTransform.objectTransform.row4.y - enemyTransform.objectTransform.row4.y;
-		float dz = playerTransform.objectTransform.row4.z - enemyTransform.objectTransform.row4.z;
+		//Update DropRocks
+		auto dropRockView = registry.view<DropRock, Transform>();
 
-		// Compute full 3D distance
-		float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-
-		// Only fire if within range
-		if (distance > firingRange || distance < minFiringRange)
-			return;
-
-		// Normalize direction
-		if (distance > 0.001f)
+		for (auto rock : dropRockView)
 		{
-			dx /= distance;
-			dy /= distance;
-			dz /= distance;
+			DropRock& rockComp = registry.get<DropRock>(rock);
+			Transform& rockTrans = registry.get<Transform>(rock);
+
+			//Checks if tile below has been destroyed
+			if (rockComp.tileBelow->isWalkable)
+			{
+				//If its not already wigglin or fallin, starts wigglin. 
+				if (!registry.any_of<Wiggle, Falling>(rock) && !rockComp.hitBottom)
+				{
+					//If its currenlty embedded in its starting tile will wiggle for full number of configured seconds
+					if (rockComp.inDirtTile == true)
+					{
+
+						//Sets the wiggle timer and saves the rock's original rotation
+						Wiggle wig;
+						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>();
+						wig.origRotation = rockTrans;
+						registry.emplace<Wiggle>(rock, wig);
+					}
+					//If it's already been freed from its starting tile will only wiggle for 1/2 the number of configured seconds
+					else
+					{
+						Wiggle wig;
+						wig.currWiggleTimer = (*config).at("Rock").at("wiggleTime").as<float>() / 2;
+						wig.origRotation = rockTrans;
+						registry.emplace<Wiggle>(rock, wig);
+					}
+
+				}//If its already wigglin, keeps on wigglin until its wiggle timer is expired
+				else if (registry.any_of<Wiggle>(rock))
+					RockWiggle(registry, rock, deltaTime);
+
+				else if (registry.any_of<Falling>(rock))
+				{
+					//If it just started falling, emplaces a Velocity component
+					if (!registry.any_of<Velocity>(rock))
+					{
+						Velocity vel;
+						vel.speed = rockComp.fallSpeed;
+						vel.velocity.z = -vel.speed;
+						registry.emplace<Velocity>(rock, vel);
+					}
+					//otherwise just keeps falling
+					else
+						RockFall(registry, rock);
+
+				}
+			}
+		}
+	}
+
+	void UpdateMovingNonPlayerEntities(entt::registry& registry, double deltaTime)
+	{
+		//Update moving non-player entitites
+		auto velocityEntityView = registry.view<GAME::Transform, GAME::Velocity>();
+
+		for (auto velocityEntity : velocityEntityView)
+		{
+
+
+			if (auto infl = registry.try_get<Inflation>(velocityEntity))
+			{
+				Enemy& enemyComp = registry.get<Enemy>(velocityEntity);
+
+				if (infl->inflationLevel > 0 && !enemyComp.isSquished)
+					continue;
+			}
+
+			Transform& trans = velocityEntityView.get<GAME::Transform>(velocityEntity);
+			Velocity& vel = velocityEntityView.get<GAME::Velocity>(velocityEntity);
+
+			trans.objectTransform.row4.x += vel.velocity.x * deltaTime;
+			trans.objectTransform.row4.z += vel.velocity.z * deltaTime;
 		}
 
-		bool canFire = true;
+	}
 
-		if (registry.try_get<GAME::Firing>(enemy))
+	void UpdateTransformEntities(entt::registry& registry)
+	{
+		//Update transform entities
+		auto transformMeshView = registry.view<GAME::Transform, DRAW::MeshCollection>();
+
+		for (auto viewEntity : transformMeshView)
 		{
-			Firing& firingState = registry.get<GAME::Firing>(enemy);
-			firingState.cooldown -= deltaTime;
+			Transform trans = transformMeshView.get<GAME::Transform>(viewEntity);
+			DRAW::MeshCollection collection = transformMeshView.get<DRAW::MeshCollection>(viewEntity);
 
-				
-
-			if (firingState.cooldown > 0)
-				canFire = false;
-			else
-				registry.remove<GAME::Firing>(enemy); // Cooldown reset
-		}
-
-		if (canFire && isInflated.inflationLevel < 1)
-		{
-			registry.emplace<GAME::Firing>(enemy, Firing{ 1.5f });
-
-			entt::entity bullet = registry.create();
-			InitializeGameEntity(registry, bullet, "Bullet", enemyTransform);
-			registry.emplace<GAME::Bullet>(bullet);
-			registry.emplace<GAME::Velocity>(bullet, GAME::Velocity{ {dx * bulletSpeed, dy * bulletSpeed, dz * bulletSpeed} });
-
-				
+			for (auto meshEntity : collection.entityList)
+			{
+				DRAW::GPUInstance& gpuInstance = registry.get<DRAW::GPUInstance>(meshEntity);
+				gpuInstance.transform = trans.objectTransform;
+			}
 		}
 	}
 
@@ -909,63 +678,6 @@ namespace GAME
 		Enemy enemyComp = registry.get<Enemy>(enemy);
 
 		AddScore(registry, enemyComp.killPoints);
-	}
-
-
-	//Destroys enemy and replaces with another with updated model (used for inflation and deflation)
-	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity)
-	{
-		//Gets Inflation component
-		Inflation& infl = registry.get<Inflation>(entity);
-
-		//Get's enemy's transform and Enemy component
-		Transform& trans = registry.get<Transform>(entity);
-		Enemy enemy = registry.get<Enemy>(entity);
-
-		std::string name = "";
-
-		//Concatenates correct ini entry using enemy type and inflation level
-		if (infl.inflationLevel > 0)
-			name = "Enemy" + std::to_string(enemy.enemyType) + "_" + std::to_string(infl.inflationLevel);
-		else
-			name = "Enemy" + std::to_string(enemy.enemyType);
-
-		InitializeGameEntity(registry, entity, name, trans);
-
-		//If enemy's inflation is greater than 0 starts Deflation cooldown
-		if (infl.inflationLevel > 0)
-		{
-			Deflate def;
-			def.cooldown = infl.deflationCooldown;
-			registry.emplace_or_replace<Deflate>(entity, def);
-		}
-		else if (infl.inflationLevel <= 0 && registry.all_of<Deflate>(entity))
-			registry.remove<Deflate>(entity);
-	}
-
-	//Destroys enemy and replaces with another with updated model (used for inflation and deflation)
-	void ChangeEnemyGhostModel(entt::registry& registry, entt::entity entity)
-	{
-		Ghost& ghostComp = registry.get<Ghost>(entity);
-
-		//Get's enemy's transform and Enemy component
-		Transform& trans = registry.get<Transform>(entity);
-		Enemy& enemy = registry.get<Enemy>(entity);
-
-		std::string name = "";
-		
-		//Concatenate's correct ini entry using enemy type and inflation level
-		if (ghostComp.hasGhostModel)
-			name = "Enemy" + std::to_string(enemy.enemyType) + "_Ghost";
-		else
-			name = "Enemy" + std::to_string(enemy.enemyType);
-
-		//Creates new enemy, initializes with original enemy's transform, and enemy type.
-		InitializeGameEntity(registry, entity, name, trans);
-		//InitializeEnemy(registry, newEnemy);
-
-		if (!ghostComp.hasGhostModel)
-			registry.remove<Ghost>(entity);
 	}
 
 	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName)
@@ -1108,6 +820,7 @@ namespace GAME
 		}
 
 		std::string line;
+		int rowIndex = 0;
 
 		//Reads file one line at a time
 		while (std::getline(file, line))
@@ -1116,27 +829,37 @@ namespace GAME
 			std::vector<PathNode*> row;
 
 			//Parses each character in the current line
-			for (char entry : line)
+			for (int colIndex = 0; colIndex < line.size(); ++colIndex)
 			{
 				//Creates a new pathNode struct
 				PathNode* pathNode = new PathNode;
+				char entry = line[colIndex];
 
-				if (entry == 'R')
+
+				//If current entry is R or X, node is unwalkable. If entry is R, will instantiate a rock as well as a dirt tile
+				if (entry == 'R' || entry == '-')
 				{
 					pathNode->isWalkable = false;
-					pathNode->hasRock = true;
+
+					if(entry == 'R')
+						pathNode->hasRock = true;
 				}
 
-				//If current char is X, square contains a dirt tile and is unwalkable
-				if (entry == 'X')
-					pathNode->isWalkable = false;
-
 				//If current char is 0, square has no dirt tile and is walkable
-				else if (entry == '0')
+				else
+				{
 					pathNode->isWalkable = true;
 
-				//Either way pushes to the PathNode the current row vector
+					if (entry != '0')
+					{
+						Coordinates coords;
+						coords.row = rowIndex;
+						coords.column = colIndex;
+						LoadEnemyFromLayout(registry, entry, coords);
+					}
+				}
 
+				//Either way pushes to the PathNode the current row vector
 				if(entry != ' ')
 					row.push_back(pathNode);
 			}
@@ -1144,6 +867,8 @@ namespace GAME
 			//Pushes the completed row to the layout vector
 			if (!row.empty())
 				layout.push_back(row);
+
+			rowIndex++;
 		}
 
 		file.close();
@@ -1422,6 +1147,8 @@ namespace GAME
 		}
 		
 	}
+
+	
 	
 	//Try to make it spawn based off number of points and spwan instead of number of kills.
 	void SpawnCheeseIfReady(entt::registry& registry) {
@@ -1546,21 +1273,12 @@ namespace GAME
 
 	void Reset(entt::registry& registry)
 	{
-		auto stateView = registry.view<StateCheck>();
-		auto stateEntity = *stateView.begin();
-		StateCheck& state = stateView.get<StateCheck>(stateEntity);
+		auto managerView = registry.view<Score,GameManager,Level>();
+		auto manager = *managerView.begin();
+		Score& score = registry.get<Score>(manager);
+		Level& level = registry.get<Level>(manager);
 
-		auto levelView = registry.view<Level>();
-		auto levelEntity = *levelView.begin();
-		Level& level = levelView.get<Level>(levelEntity);
-
-		auto scoreView = registry.view<Score,GameManager>();
-		auto scoreEntity = *scoreView.begin();
-		Score& score = scoreView.get<Score>(scoreEntity);
-
-		state.showLoseScreen = false;
-		level.currentLevel = 0;
-		level.isWon = false;
+		level.currentLevel = 1;
 		score.value = 0;
 
 		for (auto e : registry.view<GameOver>()) registry.remove<GameOver>(e);
@@ -1599,6 +1317,104 @@ namespace GAME
 			}
 		}
 	}
+
+	void GAME::SetupGameLevels(entt::registry& registry, int currentLevel)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+		std::vector<std::vector<GAME::PathNode*>> levelLayout;
+
+		auto managerView = registry.view<GameManager, NodeVector>();
+
+		NodeVector vectorComp = registry.get<NodeVector>(*managerView.begin());
+
+		InitializePlayer(registry);
+
+		std::string levelPath = "../Levels/Level" + std::to_string(currentLevel) + ".txt";
+		levelLayout = GAME::LoadLevelLayout(levelPath, registry);
+		LoadLevel(registry, levelLayout, vectorComp.tileSpacing);
+
+		SpawnLevelCounters(registry, currentLevel);
+	}
+
+	 void LoadLevel(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float tileSpacing)
+	{
+		InitializeFromLayout(registry, layout, tileSpacing);
+		InitializeNodes(registry, layout, tileSpacing);
+		InitializeDropRocks(registry);
+		SpawnEnemies(registry);
+	}
+
+	 void InitializePlayer(entt::registry& registry)
+	 {
+		 std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		 //Initialize Player same spawn location no matter the level
+		 auto player = registry.create();
+		 GAME::InitializeGameEntity(registry, player, "Player");
+		 GAME::Player playerComp;
+		 playerComp.attackCooldown = (*config).at("Player").at("firerate").as<float>();
+		 playerComp.speed = (*config).at("Player").at("speed").as<float>();
+		 registry.emplace<GAME::Player>(player, playerComp);
+		 GAME::Health playerHealth;
+		 playerHealth.hp = (*config).at("Player").at("hitpoints").as<int>();
+		 registry.emplace<GAME::Health>(player, playerHealth);
+		 GAME::HoseWeapon playerHose;
+		 playerHose.maxLength = (*config).at("HoseSeg").at("maxLength").as<int>();
+		 playerHose.extendInterval = (*config).at("HoseSeg").at("extendInterval").as<float>();
+		 registry.emplace<GAME::HoseWeapon>(player, playerHose);
+	 }
+
+	void LoadEnemyFromLayout(entt::registry& registry, char enemyType, Coordinates& coords)
+	{
+		std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
+
+		auto enemy = registry.create();
+
+		std::string enemyTypeStr(1, enemyType);
+		std::string  enemyName = "Enemy" + enemyTypeStr;
+
+		GAME::InitializeGameEntity(registry, enemy, enemyName);
+		GAME::Enemy enemyComp;
+		enemyComp.enemyType = enemyType - '0';
+		enemyComp.killPoints = (*config).at(enemyName).at("killPoints").as<int>();
+		registry.emplace<Coordinates>(enemy, coords);
+		registry.emplace<GAME::Enemy>(enemy, enemyComp);
+		GAME::InitializeEnemy(registry, enemy);
+	}
+
+	void SpawnLevelCounters(entt::registry& registry, int level)
+	{
+		float xValue = -43.0;
+
+		for (int i = 0; i < level; i++)
+		{
+			auto levelCounter = registry.create();
+			GAME::Transform counterTrans;
+			GMatrix::IdentityF(counterTrans.objectTransform);
+			counterTrans.objectTransform.row4 = { xValue,0,32.5f,1 };
+			InitializeGameEntity(registry, levelCounter, "SpacePlant", counterTrans);
+			registry.emplace<GAME::LevelCounter>(levelCounter);
+
+			xValue += 4.0;
+		}
+
+	}
+
+	void SpawnEnemies(entt::registry& registry)
+	{
+		auto& enemyView = registry.view<Enemy, Coordinates, Transform>();
+
+		for (auto enemy : enemyView)
+		{
+			Transform& trans = registry.get<Transform>(enemy);
+			Coordinates coords = registry.get<Coordinates>(enemy);
+
+			trans.objectTransform.row4 = CoordinatesToWorldPosition(registry, coords.row, coords.column);
+
+			registry.remove<Coordinates>(enemy);
+		}
+	}
+
 
 	CONNECT_COMPONENT_LOGIC() {
 

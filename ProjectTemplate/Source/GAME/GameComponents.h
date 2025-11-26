@@ -5,10 +5,27 @@
 
 namespace GAME
 {
+	enum State
+	{
+		TITLE,
+		PLAYING,
+		PAUSED,
+		GAMEOVER,
+		HIGHSCORES,
+		GAME_WON,
+		GAME_LOST
+	};
+
+	enum Axis
+	{
+		None,
+		X,
+		Z
+	};
+
 	///*** Tags ***///
 	struct Bullet {};
 	struct Collidable {};
-	struct Tile { int points; };
 	struct Obstacle {};
 	struct ToDestroy {};
 	struct GameOver {};
@@ -21,7 +38,10 @@ namespace GAME
 	struct TitleScene {};
 
 	///*** Components ***///
-	struct Player {float attackCooldown; float speed; };
+	struct Tile { int points; };
+	struct Player {float attackCooldown; float speed;  Axis lastDir = Axis::None;};
+
+
 	struct Enemy { int enemyType = 0; int killPoints = 0; bool isColliding; bool isSquished = false; bool isGhosting = false;};
 	struct Transform { GW::MATH::GMATRIXF	objectTransform;};
 	struct Firing { float cooldown;};
@@ -117,18 +137,16 @@ namespace GAME
 		float currentCooldown=0; 
 	};
 
-	struct StateCheck 
+	struct GameState
 	{
-		bool showLoseScreen = false;
-		bool showWinScreen = false;
-		bool isPaused = false;
+		State currentState = State::TITLE;
 	};
 
 	//Levels
 	struct Level
 	{
 		int currentLevel;
-		bool isWon = false;
+		int finalLevel;
 		std::set<int> cheeseSpawnedThresholds;
 		int startingScore = 0;
 	};
@@ -140,7 +158,23 @@ namespace GAME
 		float shatterScale;
 	};
 
-	//testing declaration
-	void SetupGameLevels(entt::registry& registry, int currentlevel, float tileSpacing);
+	//Entity Initialization
+	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
+	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
+	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
+	void InitializeEnemy(entt::registry& registry, entt::entity& enemy);
+
+	//Level initialization
+	void SetupGameLevels(entt::registry& registry, int currentLevel);
+	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
+	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
+	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);
+	void InitializeDropRocks(entt::registry& registry);
+	void SpawnLevelCounters(entt::registry& registry, int level);
+	void LoadEnemyFromLayout(entt::registry& registry, char enemyType, Coordinates& coords);
+	void LoadLevel(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float tileSpacing);
+	void SpawnEnemies(entt::registry& registry);
+	void InitializePlayer(entt::registry& registry);
+
 }// namespace GAME
 #endif // !GAME_COMPONENTS_H_

@@ -5,32 +5,56 @@ namespace GAME
 {
 	using namespace GW::MATH;
 
-	void ChangeEnemyInflationModel(entt::registry& registry, entt::entity entity);
-	void ChangeEnemyGhostModel(entt::registry& registry, entt::entity entity);
-	
-	void BounceEnemy(GVECTORF enemyPos, GVECTORF& enemyVel, GOBBF& obstacleBox);
-	void UpdateEnemyAI(entt::registry& registry, entt::entity enemy);
-	void UpdateEnemyFiring(entt::registry& registry, std::vector<entt::entity> activeEnemies);
-	void HandleEnemyFiring(entt::registry& registry, entt::entity enemy, entt::entity player);
-	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName);
-	void InitializeGameEntity(entt::registry& registry, entt::entity& entity, std::string entityName, Transform transform);
-	void InitializeEntityVelocity(entt::registry& registry, entt::entity& entity, std::string entityName);
-	void InitializeEnemy(entt::registry& registry, entt::entity& enemy);
-	void CollisionCheck_HoseEndvsEnemy(entt::registry& registry, entt::entity a, entt::entity b);
+	State GetGameState(entt::registry& registry);
+	void SetGameState(entt::registry& registry, State newState);
+	void CheckGameOverState(entt::registry& registry, entt::entity& gameManager);
+	void UpdateDropRocks(entt::registry& registry, double deltaTime);
+	void UpdateMovingNonPlayerEntities(entt::registry& registry, double deltaTime);
+	void UpdateTransformEntities(entt::registry& registry);
 	void AddScore(entt::registry& registry, int points);
-	void KillEnemy(entt::registry& registry, entt::entity& enemy);
-	void SpawnCheeseIfReady(entt::registry&);
+	void CancelHose(entt::registry& registry);
 	void UpdateLifetimeSystem(entt::registry& registry, float deltaTime);
 	void RecordHighScore(entt::registry& registry);
 	void Reset(entt::registry& registry);
-	void CancelHose(entt::registry& registry);
-	
+	void KillEnemy(entt::registry& registry, entt::entity& enemy);
+	void SpawnCheeseIfReady(entt::registry&);
 
-	//Level initialization
-	std::vector<std::vector<PathNode*>> LoadLevelLayout(const std::string& filepath, entt::registry& registry);
-	void InitializeFromLayout(entt::registry& registry, const std::vector<std::vector<PathNode*>>& layout, float spacing);
-	void InitializeNodes(entt::registry& registry, std::vector<std::vector<PathNode*>>& layout, float spacing);
-	void InitializeDropRocks(entt::registry& registry);
+	//Collision checks
+	std::unordered_map<entt::entity, TransformedCollider> CreateColliderMap(entt::registry& registry);
+	void CheckCollisions_EnemyVSPlayer(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_BulletVSPlayer(entt::registry& registry,
+		entt::view<entt::get_t<Bullet, Collidable>>& bullets,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_PlayerVSTile(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<Tile, Collidable>>& tiles,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap, bool digSoundPlayed);
+	void CheckCollisions_BulletVSTile(entt::registry& registry,
+		entt::view<entt::get_t<Bullet, Collidable>>& bullets,
+		entt::view<entt::get_t<Tile, Collidable>>& tiles,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_PlayerVSCheese(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<Cheese, Collidable>>& cheeses,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_EnemyVSRock(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<DropRock, Collidable>>& dropRocks,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_PlayerVSRock(entt::registry& registry,
+		entt::view<entt::get_t<Player, Collidable>>& players,
+		entt::view<entt::get_t<DropRock, Collidable>>& dropRocks,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+	void CheckCollisions_EnemyVSHoseEnd(entt::registry& registry,
+		entt::view<entt::get_t<Enemy, Collidable>>& enemies,
+		entt::view<entt::get_t<HoseEnd, Collidable>>& hoseEnds,
+		std::unordered_map<entt::entity, TransformedCollider>& colliderMap);
+
+	//Rock
 	void RockWiggle(entt::registry& registry, entt::entity& rock, double deltaTime);
 	void RockFall(entt::registry& registry, entt::entity& rock);
 

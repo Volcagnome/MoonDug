@@ -4,7 +4,6 @@
 #include "UTIL/Utilities.h"
 // include all components, tags, and systems used by this program
 #include "DRAW/DrawComponents.h"
-#include "GAME/GameComponents.h"
 #include "GAME/GameManager.h"
 #include "APP/Window.hpp"
 #include <mmsystem.h>
@@ -12,9 +11,13 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_vulkan.h"
-#include "GAME/GameStates.h"
 
 #pragma comment(lib, "winmm.lib")
+
+#include <filesystem>
+#include <iostream>
+
+namespace fs = std::filesystem;
 
 // Local routines for specific application behavior
 void GraphicsBehavior(entt::registry& registry);
@@ -138,28 +141,32 @@ void GameplayBehavior(entt::registry& registry)
 {
 	std::shared_ptr<const GameConfig> config = registry.ctx().get<UTIL::Config>().gameConfig;
 	DRAW::ModelManager manager = registry.ctx().get<DRAW::ModelManager>();
-	auto stateEntity = registry.create();
-	registry.emplace<GAME::StateCheck>(stateEntity);
-
-
+	
 	//Initialize Game Manager
-	float tileSpacing = 5.0f;
 	auto gameManager = registry.create();
 	registry.emplace<GAME::GameManager>(gameManager);
 	GAME::NodeVector nodeVec;
-	nodeVec.tileSpacing = tileSpacing;
+	nodeVec.tileSpacing = 5.0f;
 	registry.emplace<GAME::NodeVector>(gameManager, nodeVec);
 	registry.emplace<GAME::HighScore>(gameManager);
 	registry.emplace<GAME::Score>(gameManager);
+	GAME::GameState state;
+	state.currentState = GAME::State::TITLE;
+	registry.emplace<GAME::GameState>(gameManager, state);
 
 	GAME::Level level;
 	level.currentLevel = 1;
-	registry.emplace<GAME::Level>(gameManager, level);
-	GAME::SetupGameLevels(registry, level.currentLevel, tileSpacing);
+	
+	int levelCount = 0;
 
-	auto titleScene = registry.create();
-	GAME::InitializeGameEntity(registry, titleScene, "Title");
-	registry.emplace<GAME::TitleScene>(titleScene);
+	for (const auto& entry : fs::directory_iterator("../Levels"))
+	{
+		if (fs::is_regular_file(entry.status()))
+			++levelCount;
+	}
+
+	level.finalLevel = levelCount - 1;
+	registry.emplace<GAME::Level>(gameManager, level);
 
 	waveOutSetVolume(NULL, 0x10001000);
 	PlaySound(TEXT("../Audio/Journey_in_Space.wav"), NULL, SND_ASYNC | SND_FILENAME | SND_LOOP);
@@ -210,7 +217,7 @@ void MainLoopBehavior(entt::registry& registry)
 		auto gameManagerView = registry.view<GAME::GameManager>();
 		for (auto entity : gameManagerView)
 		{
-			if (!registry.all_of<GAME::GameOver>(entity) && GameStates::currentState == GameState::PLAYING)
+			if (!registry.all_of<GAME::GameOver>(entity) && GAME::GetGameState(registry) == GAME::State::PLAYING)
 			{
 				registry.patch<GAME::GameManager>(entity);
 			}
